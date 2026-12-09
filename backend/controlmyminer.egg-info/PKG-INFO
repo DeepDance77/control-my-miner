@@ -1,0 +1,5 @@
+Metadata-Version: 2.4
+Name: controlmyminer
+Version: 0.1.0
+Summary: ControlMyMiner: Miner-Steuerung fuer Bitaxe und NerdQAxe im Heimnetz
+Requires-Python: >=3.11

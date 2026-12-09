@@ -1,0 +1,35 @@
+manifestVersion: 1
+id: ppc-solo-controlmyminer
+category: bitcoin
+name: ControlMyMiner
+version: "__VERSION__"
+tagline: Control your Bitaxe and NerdQAxe miners from one place
+description: >-
+  ControlMyMiner brings all your AxeOS miners (Bitaxe, NerdQAxe) into one dashboard.
+
+
+  Features:
+    - Find miners in your home network or add them by IP address, with live hashrate, temperature, power and efficiency.
+    - Pool library: create each pool once, then set main pool and fallback for one or many miners with one click. Payout addresses are checked for BTC, BCH, DGB, eCash and Peercoin.
+    - Setups: save all settings of a miner as a snapshot, compare and restore them, with a change log.
+    - Remote overclocking with safety limits. If temperature or power goes above a limit twice in a row, the original values are restored.
+
+
+  Notes:
+    - The dashboard has no password, and neither does the AxeOS interface of the miners. Only use it inside your home network and never expose its port to the internet.
+    - Status: new software, tested against a simulated AxeOS miner. Tests on real Bitaxe and NerdQAxe devices are still pending. Overclocking can damage hardware.
+developer: DeepDance77
+website: https://github.com/__GITHUB_OWNER__/control-my-miner
+repo: https://github.com/__GITHUB_OWNER__/control-my-miner
+support: https://github.com/__GITHUB_OWNER__/control-my-miner/issues
+submitter: DeepDance77
+submission: https://github.com/__GITHUB_OWNER__/control-my-miner
+dependencies: []
+port: 8786
+icon: https://raw.githubusercontent.com/__GITHUB_OWNER__/__STORE_REPO__/main/ppc-solo-controlmyminer/icon.svg?rev=1
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+releaseNotes: >-
+  See the project changelog: https://github.com/__GITHUB_OWNER__/control-my-miner/blob/main/CHANGELOG.md

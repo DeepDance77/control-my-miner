@@ -1,0 +1,47 @@
+name: Release
+# Ausloeser: Tag vX.Y.Z. Der Tag muss zur Datei VERSION passen.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+permissions:
+  contents: write
+  packages: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tag gegen VERSION pruefen
+        run: python scripts/check_version.py --tag "${GITHUB_REF_NAME}"
+      - name: Tests
+        run: python -m unittest discover -s tests
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Kleinschreibung des Besitzers
+        run: echo "OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+      - name: Image (amd64 + arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/${{ env.OWNER }}/control-my-miner:${{ github.ref_name }}
+            ghcr.io/${{ env.OWNER }}/control-my-miner:latest
+      - name: Store-Inhalt erzeugen
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          python scripts/render_store.py --owner "${GITHUB_REPOSITORY_OWNER}" --version "$VERSION" --out store-out
+          tar czf control-my-miner-store-${GITHUB_REF_NAME}.tar.gz -C store-out .
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: control-my-miner-store-*.tar.gz
