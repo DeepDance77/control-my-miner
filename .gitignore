@@ -5,3 +5,5 @@ frontend/dist/
 frontend/.test-build/
 store-out/
 *.sqlite*
+backend/build/
+*.egg-info/
