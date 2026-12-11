@@ -8,7 +8,7 @@ import { Badge, Field, Loading, Message, Panel, Table } from "../ui.tsx";
 export const ACTIONS: Record<string, string> = {
   added: "Miner hinzugefügt", edited: "Miner bearbeitet", removed: "Miner entfernt", restart: "Neustart", pools: "Pools zugewiesen",
   tuning: "Takt und Spannung", tuning_reset: "Originalwerte zurück", guard_reset: "Schutzgrenze: zurückgesetzt", snapshot: "Setup gesichert",
-  restore: "Setup wiederhergestellt", pool_created: "Pool angelegt", pool_edited: "Pool bearbeitet", pool_deleted: "Pool gelöscht",
+  restore: "Setup wiederhergestellt", dual_pool: "Dual-Pool", pool_created: "Pool angelegt", pool_edited: "Pool bearbeitet", pool_deleted: "Pool gelöscht",
 };
 
 /** Kurzbeschreibung eines Protokolleintrags. */
@@ -21,6 +21,7 @@ export function describe(c: Change): string {
   if (missing && Object.keys(missing).length) parts.push(tr("nicht übernommen: {keys}", { keys: Object.keys(missing).join(", ") }));
   if (d["main"]) parts.push(`${tr("Hauptpool")}: ${String(d["main"])}`);
   if (d["fallback"]) parts.push(`${tr("Fallback")}: ${String(d["fallback"])}`);
+  if (d["mode"] !== undefined) parts.push(`${Number(d["mode"]) === 1 ? tr("Dual-Pool") : tr("Failover")}${Number(d["mode"]) === 1 ? ` ${String(d["balance"])} %` : ""}`);
   if (d["snapshot"]) parts.push(`${tr("Setup")}: ${String(d["snapshot"])}`);
   if (d["reason"]) parts.push(`${tr("Grund")}: ${(d["reason"] as string[]).join(", ")}`);
   if (d["restarted"]) parts.push(tr("neu gestartet"));

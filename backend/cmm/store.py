@@ -39,6 +39,9 @@ class Store:
         with self.lock:
             self.db.execute("PRAGMA journal_mode=WAL") if path != ":memory:" else None
             self.db.executescript(SCHEMA)
+            cols = {r[1] for r in self.db.execute("PRAGMA table_info(miners)")}
+            if "baseline" not in cols:      # ab 0.2.0: Takt/Spannung beim Hinzufuegen, Grundlage der Grenz-Vorschlaege
+                self.db.execute("ALTER TABLE miners ADD COLUMN baseline TEXT")
 
     def close(self) -> None:
         with self.lock:
@@ -62,7 +65,7 @@ class Store:
     def _miner(row: dict | None) -> dict | None:
         if row is None:
             return None
-        for k in ("info", "limits", "tuning_backup"):
+        for k in ("info", "limits", "tuning_backup", "baseline"):
             row[k] = json.loads(row[k]) if row.get(k) else None
         return row
 
@@ -75,9 +78,10 @@ class Store:
     def miner_by_host(self, host: str) -> dict | None:
         return self._miner(self.one("SELECT * FROM miners WHERE host=?", (host,)))
 
-    def add_miner(self, host: str, name: str, info: dict | None) -> int:
-        return self.run("INSERT INTO miners(host,name,added_at,info,last_seen) VALUES(?,?,?,?,?)",
-                        (host, name, time.time(), json.dumps(info) if info else None, time.time() if info else None))
+    def add_miner(self, host: str, name: str, info: dict | None, baseline: dict | None = None) -> int:
+        return self.run("INSERT INTO miners(host,name,added_at,info,last_seen,baseline) VALUES(?,?,?,?,?,?)",
+                        (host, name, time.time(), json.dumps(info) if info else None, time.time() if info else None,
+                         json.dumps(baseline) if baseline else None))
 
     def update_miner(self, mid: int, **fields: Any) -> None:
         if not fields:
@@ -85,7 +89,7 @@ class Store:
         cols, vals = [], []
         for k, v in fields.items():
             cols.append(f"{k}=?")
-            vals.append(json.dumps(v) if k in ("info", "limits", "tuning_backup") and v is not None else v)
+            vals.append(json.dumps(v) if k in ("info", "limits", "tuning_backup", "baseline") and v is not None else v)
         self.run(f"UPDATE miners SET {', '.join(cols)} WHERE id=?", (*vals, mid))
 
     def delete_miner(self, mid: int) -> None:

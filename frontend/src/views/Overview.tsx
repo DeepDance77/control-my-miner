@@ -19,6 +19,7 @@ export function MinerTile({ m }: { m: MinerSummary }) {
         <dt>{tr("Temperatur")}</dt><dd className={`tone-${limitTone(m.temp, m.limits.max_temp) ?? "muted"}`}>{temp(m.temp)}{m.vr_temp !== null ? ` · VR ${temp(m.vr_temp)}` : ""}</dd>
         <dt>{tr("Leistung")}</dt><dd className={`tone-${limitTone(m.power, m.limits.max_power) ?? "muted"}`}>{watts(m.power)}{m.efficiency_jth !== null ? ` · ${num(m.efficiency_jth, 1)} J/TH` : ""}</dd>
         <dt>{tr("Takt")}</dt><dd>{mhz(m.frequency)} · {mv(m.core_voltage)}</dd>
+        {m.dual_pool?.active_mode === 1 ? <><dt>{tr("Dual-Pool")}</dt><dd>{m.dual_pool.balance} % / {100 - m.dual_pool.balance} %</dd></> : null}
       </dl>
       <div className="pool-line">
         {m.pool ? <><span className={`chip ${m.using_fallback ? "fb" : "main"}`}>{m.using_fallback ? tr("Fallback") : tr("Hauptpool")}</span> {poolText(m.pool)}</> : <span className="muted">{tr("kein Pool eingetragen")}</span>}

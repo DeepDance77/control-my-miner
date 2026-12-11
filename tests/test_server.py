@@ -77,7 +77,7 @@ class HttpTest(unittest.TestCase):
             self.assertEqual(st, 200, p)
             st, r, _ = req("POST", "/api/assign", {"miner_ids": [m["id"]], "main_pool_id": p["id"]})
             self.assertTrue(r["results"][0]["ok"], r)
-            self.assertEqual(gamma.state["stratumURL"], "10.0.0.2")
+            self.assertEqual(gamma.state["pools"][0]["stratumURL"], "10.0.0.2")
             st, ov, _ = req("GET", "/api/overview")
             self.assertEqual(ov["miners"][0]["main_pool"]["name"], "BTC")
             with self.assertRaises(urllib.error.HTTPError) as cm:

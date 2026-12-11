@@ -1,6 +1,20 @@
 # Changelog
 
-## 0.1.0 (in Arbeit)
+## 0.2.0
+
+Abgeglichen mit den echten Ausgaben der Projekt-Geräte (Bitaxe Gamma 601 mit ESP-Miner v2.15.4-LAN, NerdQAxe++ mit v1.1.2) und dem Quellcode beider Firmwares.
+
+- **NerdQAxe++ Dual-Pool:** Failover oder Dual-Pool wählen, Aufteilung in Prozent per Regler. Die Aufteilung wirkt sofort, der Moduswechsel nach einem Neustart.
+- **Bitaxe mit ESP-Miner ab 2.15:** Pools werden über das neue Pool-Array geschrieben. Bisherige Pool-Einstellungen bleiben erhalten, das gespeicherte Passwort bleibt unverändert, wenn keins angegeben ist. Ein leerer Fallback ist bei dieser Firmware nicht möglich.
+- **NerdQAxe:** Ja/Nein-Felder werden als echte Booleans geschrieben (sonst ignoriert die Firmware sie still). Pool-Änderungen wirken ohne Neustart.
+- **Schutzgrenzen:** Vorschläge gehen von Takt und Spannung beim Hinzufügen aus (deine eigene Einstellung bleibt erlaubt) und nutzen die Höchstleistung, die die Firmware nennt. Liegt ein Miner schon über einer Grenze, ist Senken möglich, Erhöhen nicht.
+- Anzeige: gefundene Blöcke, Strom in A, Schwierigkeiten kurz (62,8 G).
+- Passwörter und WLAN-Name werden auch in verschachtelten Feldern entfernt.
+- Fehlermeldungen für abgelehnte Werte (HTTP 400) und aktive OTP/2FA am Miner.
+
+Nicht getestet: echte Geräte (nur Nachbauten nach den echten Daten), Raspberry Pi, Umbrel, 5tratumOS.
+
+## 0.1.0
 
 Erste Version.
 

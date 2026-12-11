@@ -73,3 +73,12 @@ test("api client sends JSON and maps errors", async () => {
   await assert.rejects(api.createPool({ name: "a", coin: "BTC", url: "x", port: 1, user: "u", tls: false }),
     (e: unknown) => e instanceof ApiRequestError && e.code === "bad_address" && e.details?.["user"] === "x");
 });
+
+test("difficulty is shortened", async () => {
+  const { diffText } = await import("../src/lib/format.ts");
+  setLang("de");
+  assert.equal(diffText(62795992686), "62,8 G");
+  assert.equal(diffText(142177), "142,2 k");
+  assert.equal(diffText("1.2G"), "1.2G");
+  assert.equal(diffText(null), "–");
+});

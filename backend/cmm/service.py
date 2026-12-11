@@ -13,14 +13,15 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from .addresses import COINS, AddressError, check_stratum_user
-from .axeos import (NEEDS_RESTART, POOL_FIELDS, RESTORABLE, AxeOSClient, MinerError, diff, hosts_in, normalize_host,
-                    pool_changes, strip_secrets)
+from .axeos import (POOL_FIELDS, RESTORABLE, AxeOSClient, MinerError, coerce, diff, dual_pool, flat_view, hosts_in, merge,
+                    needs_restart, normalize_host, pool_changes, profile_of, restorable, strip_secrets, using_fallback)
 from .store import Store
 
 log = logging.getLogger("cmm")
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
-# Vorschlaege fuer Schutzgrenzen je ASIC-Typ. ANNAHMEN, nicht an Geraeten gemessen; pro Miner anpassbar.
+# Vorschlaege fuer Schutzgrenzen je ASIC-Typ. ANNAHMEN; pro Miner anpassbar. Laeuft der Miner beim Hinzufuegen schon
+# hoeher, gilt sein Wert als Grenze (sonst koennte man die eigene Einstellung nicht mehr anfassen).
 LIMIT_DEFAULTS: dict[str, dict[str, float]] = {
     "BM1370": {"max_frequency": 625, "max_core_voltage": 1200},
     "BM1368": {"max_frequency": 575, "max_core_voltage": 1250},
@@ -35,7 +36,7 @@ MIN_FREQUENCY, MIN_CORE_VOLTAGE = 100, 800
 GUARD_STRIKES = 2          # so oft hintereinander ueber der Grenze, dann wird zurueckgesetzt
 # Fuer "nur Einstellungen vergleichen": Felder, die sich im Betrieb staendig aendern, bleiben weg.
 COMPARE_KEYS = set(RESTORABLE) | {"ASICModel", "asicCount", "boardVersion", "version", "hostname", "overclockEnabled",
-                                  "smallCoreCount", "deviceModel"}
+                                  "smallCoreCount", "deviceModel", "primaryPoolIndex", "secondaryPoolIndex", "poolMode", "poolBalance"}
 
 
 class ApiError(Exception):
@@ -59,9 +60,11 @@ def _num(v: Any) -> float | None:
 
 
 def same(a: Any, b: Any) -> bool:
-    """Gleicher Wert, auch wenn der Miner 525.0 statt 525 oder "1" statt 1 meldet."""
+    """Gleicher Wert, auch wenn der Miner 525.0 statt 525, 0 statt false oder "1" statt 1 meldet."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return bool(_num(a) if not isinstance(a, bool) else a) == bool(_num(b) if not isinstance(b, bool) else b)
     fa, fb = _num(a), _num(b)
-    if fa is not None and fb is not None and not isinstance(a, bool) and not isinstance(b, bool):
+    if fa is not None and fb is not None:
         return fa == fb
     return str(a if a is not None else "") == str(b if b is not None else "")
 
@@ -76,12 +79,22 @@ def _int(v: Any, name: str, lo: int, hi: int) -> int:
     return i
 
 
-def default_limits(info: dict | None) -> dict:
+def baseline_of(info: dict) -> dict:
+    return {k: info[k] for k in ("frequency", "coreVoltage", "defaultFrequency", "defaultCoreVoltage") if _num(info.get(k))}
+
+
+def default_limits(info: dict | None, baseline: dict | None = None) -> dict:
+    """Vorschlaege fuer die Schutzgrenzen. baseline = Takt und Spannung beim Hinzufuegen (sonst die aktuellen Werte)."""
     info = info or {}
+    ref = baseline or baseline_of(info)
     lim = dict(BASE_LIMITS)
     lim.update(LIMIT_DEFAULTS.get(str(info.get("ASICModel", "")), {}))
+    for key, fields in (("max_frequency", ("frequency", "defaultFrequency")), ("max_core_voltage", ("coreVoltage", "defaultCoreVoltage"))):
+        vals = [v for v in (_num(ref.get(f)) for f in fields) if v]
+        lim[key] = max([lim[key], *vals])
+    device_max = _num(info.get("maxPower"))              # die Firmware nennt selbst eine Hoechstleistung
     count = _num(info.get("asicCount")) or 1
-    lim["max_power"] = round(POWER_PER_ASIC * max(1, count), 1)
+    lim["max_power"] = device_max if device_max else round(POWER_PER_ASIC * max(1, count), 1)
     return lim
 
 
@@ -150,7 +163,8 @@ class Service:
             except MinerError as exc:
                 self.store.update_miner(mid, last_error=str(exc))
                 return None
-            self.store.update_miner(mid, info=strip_secrets(info), last_seen=time.time(), last_error=None)
+            extra = {} if m.get("baseline") else {"baseline": baseline_of(info)}
+            self.store.update_miner(mid, info=strip_secrets(info), last_seen=time.time(), last_error=None, **extra)
             m = self.store.miner(mid)
             assert m is not None
             self._guard(m, info)
@@ -158,7 +172,7 @@ class Service:
 
     # ------------------------------------------------------------------ Schutzgrenzen
     def limits_of(self, m: dict) -> dict:
-        lim = default_limits(m.get("info"))
+        lim = default_limits(m.get("info"), m.get("baseline"))
         lim.update({k: v for k, v in (m.get("limits") or {}).items() if v is not None})
         return lim
 
@@ -212,7 +226,7 @@ class Service:
         online = bool(m.get("last_seen")) and not m.get("last_error") and time.time() - m["last_seen"] < 3 * self.poll_seconds + 15
         hr = _num(info.get("hashRate"))
         power = _num(info.get("power"))
-        fallback = bool(info.get("isUsingFallbackStratum"))
+        fallback = using_fallback(info)
         side = POOL_FIELDS["fallback" if fallback else "main"]
         url, port = info.get(side["url"]), info.get(side["port"])
         lim = self.limits_of(m)
@@ -235,9 +249,13 @@ class Service:
                               "name": self._pool_label(info.get("fallbackStratumURL"), info.get("fallbackStratumPort"))}
             if info.get("fallbackStratumURL") else None,
             "has_fallback_setting": "fallbackStratumURL" in info,
+            "profile": profile_of(info) if info else None, "can_clear_fallback": profile_of(info) != "esp-pools",
+            "pool_change_needs_restart": profile_of(info) != "nerdqaxe", "dual_pool": dual_pool(info) if info else None,
+            "found_blocks": info.get("totalFoundBlocks", info.get("blockFound")), "current_a": _num(info.get("currentA")),
+            "max_current_a": _num(info.get("maxCurrentA")),
             "overclock_enabled": info.get("overclockEnabled"),
             "tuning_active": bool(m.get("tuning_backup")), "tuning_backup": m.get("tuning_backup"),
-            "limits": lim, "custom_limits": m.get("limits") or {}, "default_limits": default_limits(info),
+            "limits": lim, "custom_limits": m.get("limits") or {}, "default_limits": default_limits(info, m.get("baseline")),
             "violations": self.violations(info, lim) if info else [],
         }
 
@@ -269,7 +287,7 @@ class Service:
         except MinerError as exc:
             raise ApiError(502, exc.code, str(exc)) from None
         name = str(b.get("name") or info.get("hostname") or host).strip()[:60] or host
-        mid = self.store.add_miner(host, name, strip_secrets(info))
+        mid = self.store.add_miner(host, name, strip_secrets(info), baseline_of(info))
         m = self.store.miner(mid)
         self.store.log(m, "added", True, {"host": host, "asic": info.get("ASICModel"), "firmware": info.get("version")})
         return self.summary(m)  # type: ignore[arg-type]
@@ -326,23 +344,32 @@ class Service:
         return {"ok": True}
 
     # ------------------------------------------------------------------ Schreiben mit Kontrolle
-    def _write(self, m: dict, changes: dict, action: str, restart: bool, extra: dict | None = None) -> dict:
+    def _write(self, m: dict, changes: dict, action: str, restart: bool, extra: dict | None = None, *,
+               v2: bool = False, force_restart: bool = False) -> dict:
         """PATCH, danach neu lesen und pruefen, ob der Miner die Werte uebernommen hat. Ergebnis kommt ins Protokoll."""
         with self._lock(m["id"]):
             try:
                 before = self.client.info(m["host"])
-                self.client.patch(m["host"], changes)
+                changes = coerce(before, changes)
+                if v2:
+                    self.client.patch_v2_settings(m["host"], changes)
+                else:
+                    self.client.patch(m["host"], changes)
                 after = self.client.info(m["host"])
             except MinerError as exc:
                 self.store.log(m, action, False, {"error": str(exc), **(extra or {})})
                 raise ApiError(502, exc.code, str(exc)) from None
-            visible = {k: v for k, v in changes.items() if k in after}
-            missing = {k: [v, after.get(k)] for k, v in visible.items() if not same(after.get(k), v)}
+            want, fb, fa = flat_view(changes), flat_view(before), flat_view(after)
+            if v2:                                   # NerdQAxe meldet poolMode/poolBalance im Objekt "stratum"
+                st_b, st_a = before.get("stratum") or {}, after.get("stratum") or {}
+                fb.update({k: st_b.get(k) for k in want})
+                fa.update({k: st_a.get(k) for k in want})
+            missing = {k: [v, fa.get(k)] for k, v in want.items() if k in fa and not same(fa.get(k), v)}
             self.store.update_miner(m["id"], info=strip_secrets(after), last_seen=time.time(), last_error=None)
-            changed = diff(strip_secrets({k: before.get(k) for k in changes}), strip_secrets({k: after.get(k) for k in changes}))
+            changed = {k: d for k, d in diff({k: fb.get(k) for k in want}, {k: fa.get(k) for k in want}).items() if not same(*d)}
             restarted = False
-            needs_restart = any(k in NEEDS_RESTART for k in changes)
-            if restart and needs_restart and not missing:
+            restart_required = force_restart or needs_restart(before, changes)
+            if restart and restart_required and not missing:
                 try:
                     self.client.restart(m["host"])
                     restarted = True
@@ -351,7 +378,7 @@ class Service:
             ok = not missing
             self.store.log(m, action, ok, {"changed": changed, "not_applied": missing, "restarted": restarted, **(extra or {})})
             return {"ok": ok, "changed": changed, "not_applied": missing, "restarted": restarted,
-                    "restart_needed": needs_restart and not restarted}
+                    "restart_needed": restart_required and not restarted}
 
     # ------------------------------------------------------------------ Pools
     def coins(self) -> list[dict]:
@@ -433,12 +460,12 @@ class Service:
         for mid in ids:
             m = self._require(mid)
             try:
-                info = m.get("info") or self.client.info(m["host"])
+                info = self.client.info(m["host"])        # frisch und vollstaendig (gespeicherte Werte sind ohne Geheimnisse)
                 changes: dict = {}
                 if main:
-                    changes.update(pool_changes(info, "main", main))
+                    changes = merge(changes, pool_changes(info, "main", main))
                 if fb_id not in (None, ""):
-                    changes.update(pool_changes(info, "fallback", fallback))
+                    changes = merge(changes, pool_changes(info, "fallback", fallback))
                 res = self._write(m, changes, "pools", restart,
                                   {"main": main["name"] if main else None,
                                    "fallback": (fallback["name"] if fallback else "-") if fb_id not in (None, "") else None})
@@ -461,8 +488,9 @@ class Service:
         if "frequency" not in info or "coreVoltage" not in info:
             raise ApiError(400, "unsupported", "this miner does not report frequency and core voltage")
         bad = self.violations(info, lim)
-        if bad:
-            raise ApiError(409, "over_limit", "miner is already above a safety limit: " + ", ".join(bad))
+        lowering = freq <= (_num(info.get("frequency")) or 0) and volt <= (_num(info.get("coreVoltage")) or 0)
+        if bad and not lowering:
+            raise ApiError(409, "over_limit", "miner is already above a safety limit: " + ", ".join(bad) + " (only lowering is allowed)")
         changes: dict[str, Any] = {k: v for k, v in (("frequency", freq), ("coreVoltage", volt)) if not same(info.get(k), v)}
         if "overclockEnabled" in info and not info.get("overclockEnabled"):
             if not b.get("enable_overclock"):
@@ -523,7 +551,8 @@ class Service:
         if target["id"] != s["miner_id"] and str(info.get("ASICModel")) != str(s["data"].get("ASICModel")):
             raise ApiError(409, "different_model", "this setup comes from a miner with a different ASIC")
         lim = self.limits_of(target)
-        changes = {k: s["data"][k] for k in RESTORABLE if k in s["data"] and k in info and not same(info[k], s["data"][k])}
+        wanted = restorable(info, s["data"])
+        changes = {k: v for k, v in wanted.items() if k == "pools" or not same(info[k], v)}
         if _num(changes.get("frequency", 0)) and _num(changes["frequency"]) > lim["max_frequency"]:  # type: ignore[operator]
             raise ApiError(409, "over_limit", "setup frequency is above this miner's limit")
         if _num(changes.get("coreVoltage", 0)) and _num(changes["coreVoltage"]) > lim["max_core_voltage"]:  # type: ignore[operator]
@@ -545,11 +574,41 @@ class Service:
     def compare(self, query: dict) -> dict:
         la, a = self._ref(query.get("a", ""))
         lb, b = self._ref(query.get("b", ""))
+        a, b = self._compare_view(a), self._compare_view(b)
         keys = sorted(set(a) | set(b))
         if query.get("all") != "1":
-            keys = [k for k in keys if k in COMPARE_KEYS]
+            keys = [k for k in keys if k in COMPARE_KEYS or k.startswith("pool")]
         rows = [{"key": k, "a": a.get(k), "b": b.get(k), "same": same(a.get(k), b.get(k))} for k in keys]
         return {"a": la, "b": lb, "rows": rows, "differences": sum(1 for r in rows if not r["same"])}
+
+    @staticmethod
+    def _compare_view(d: dict) -> dict:
+        out = flat_view(d)
+        st = d.get("stratum")
+        if isinstance(st, dict):
+            out.update({k: st[k] for k in ("poolMode", "poolBalance") if k in st})
+        return {k: v for k, v in out.items() if not isinstance(v, (dict, list))}
+
+    # ------------------------------------------------------------------ Dual-Pool (NerdQAxe)
+    def set_dual_pool(self, mid: Any, body: Any) -> dict:
+        """Failover (0) oder Dual-Pool (1) und Aufteilung in Prozent fuer den Hauptpool."""
+        m = self._require(mid)
+        b = body if isinstance(body, dict) else {}
+        mode = _int(b.get("mode"), "mode", 0, 1)
+        balance = _int(b.get("balance", 50), "balance", 0, 100)
+        try:
+            info = self.client.info(m["host"])
+        except MinerError as exc:
+            raise ApiError(502, exc.code, str(exc)) from None
+        cur = dual_pool(info)
+        if cur is None:
+            raise ApiError(400, "unsupported", "only NerdQAxe firmware offers dual pool mining")
+        if mode == 1 and not info.get("fallbackStratumURL"):
+            raise ApiError(409, "invalid", "set a second pool (fallback) first; in dual mode it gets the rest of the hashrate")
+        changes = {"poolMode": mode, "poolBalance": balance}
+        mode_change = mode != cur["active_mode"]
+        return self._write(m, changes, "dual_pool", bool(b.get("restart", True)), {"mode": mode, "balance": balance},
+                           v2=True, force_restart=mode_change)
 
     def changes(self, query: dict) -> list[dict]:
         mid = query.get("miner_id")

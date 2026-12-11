@@ -54,6 +54,15 @@ export function poolText(p: { url: string; port: number | string; name: string |
   return p.name ? `${p.name} (${p.url}:${p.port})` : `${p.url}:${p.port}`;
 }
 
+/** Schwierigkeit kurz: 62795992686 -> "62,8 G". Texte wie "1.2G" bleiben, wie der Miner sie meldet. */
+export function diffText(v: unknown): string {
+  if (typeof v !== "number" || !Number.isFinite(v)) return v === null || v === undefined || v === "" ? dash : String(v);
+  const units = ["", "k", "M", "G", "T", "P", "E"];
+  let i = 0, x = v;
+  while (x >= 1000 && i < units.length - 1) { x /= 1000; i++; }
+  return i === 0 ? num(x, 0) : `${num(x, 1)} ${units[i]}`;
+}
+
 export function valueText(v: unknown): string {
   if (v === null || v === undefined || v === "") return dash;
   if (typeof v === "number") return String(v).replace(".", decimalSep());

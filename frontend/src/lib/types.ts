@@ -13,6 +13,9 @@ export interface MinerSummary {
   using_fallback: boolean; pool: PoolRef | null; main_pool: PoolRef | null; fallback_pool: PoolRef | null; has_fallback_setting: boolean;
   overclock_enabled: number | boolean | null; tuning_active: boolean; tuning_backup: Record<string, number> | null;
   limits: Limits; custom_limits: Partial<Limits>; default_limits: Limits; violations: string[];
+  profile: "esp-pools" | "nerdqaxe" | "flat" | null; can_clear_fallback: boolean; pool_change_needs_restart: boolean;
+  dual_pool: { mode: number; active_mode: number; balance: number } | null; found_blocks: number | null;
+  current_a: number | null; max_current_a: number | null;
 }
 export interface MinerDetail extends MinerSummary { info: Record<string, unknown> }
 

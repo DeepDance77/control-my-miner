@@ -9,15 +9,15 @@ Miner-Steuerung für Bitaxe und NerdQAxe im Heimnetz, als App für CoinNodeOS, U
 - **Pool-Bibliothek:** Jeden Pool einmal anlegen, dann pro Miner oder für mehrere Miner auf einmal Hauptpool und Fallback per Knopf setzen. Die Auszahladresse wird geprüft (BTC, BCH, DGB, eCash, Peercoin). BCH2 und andere Coins werden nicht geprüft, das zeigt die App an.
 - **Setups:** alle Einstellungen eines Miners als Schnappschuss sichern, vergleichen (Setup gegen jetzt, Miner gegen Miner) und wiederherstellen.
 - **Übertakten aus der Ferne:** Frequenz und Kernspannung mit Schutzgrenzen. Liegen Temperatur, Spannungsregler-Temperatur oder Leistung zweimal hintereinander über der Grenze, setzt ControlMyMiner die Originalwerte zurück.
+- **NerdQAxe++ Dual-Pool:** Failover oder Dual-Pool, Aufteilung der Hashrate in Prozent auf Haupt- und Fallback-Pool.
 - **Änderungsprotokoll:** Jede Änderung steht mit vorher und nachher im Protokoll. Nach jedem Schreiben wird geprüft, ob der Miner die Werte übernommen hat.
 - Oberfläche im DeepDance-Stil, Deutsch und Englisch.
 
-## Status: in Entwicklung (0.1.0)
-Getestet gegen einen **nachgebauten** AxeOS-Miner (`scripts/fake_miner.py`). **Nicht gelaufen:** echter Bitaxe Gamma oder NerdQAxe++, Docker-Bau, Raspberry Pi, Umbrel, 5tratumOS. Die Vorschläge für Schutzgrenzen sind Annahmen. Übertakten kann Hardware beschädigen. Offene Punkte: [`docs/miner-api.md`](docs/miner-api.md).
+## Status: in Entwicklung (0.2.0)
+Getestet gegen **Nachbauten** (`scripts/fake_miner.py`), die auf den echten Ausgaben eines Bitaxe Gamma 601 (ESP-Miner v2.15.4-LAN) und eines NerdQAxe++ (v1.1.2) beruhen und deren Schreibregeln aus dem Firmware-Quellcode nachbilden. **Nicht gelaufen:** Schreiben auf die echten Geräte, Raspberry Pi, Umbrel, 5tratumOS. Die Vorschläge für Schutzgrenzen sind Annahmen. Übertakten kann Hardware beschädigen. Offene Punkte: [`docs/miner-api.md`](docs/miner-api.md).
 
 ## Geplant
-- **0.2:** NerdQAxe++ Dual-Pool (Pool-Modus und Pool-Balance), sobald die Feldnamen am Gerät gemessen sind.
-- **Danach:** Mischpool-Verteiler mit den Betriebsarten *Fest*, *Zeitplan* und *Mischen*, damit auch ein Bitaxe Gamma auf mehrere Coins verteilt rechnen kann. Antminer-Anbindung.
+- **Als Nächstes:** Mischpool-Verteiler mit den Betriebsarten *Fest*, *Zeitplan* und *Mischen*, damit auch ein Bitaxe Gamma auf mehrere Coins verteilt rechnen kann. Antminer-Anbindung.
 
 ## Installation
 - **Umbrel / CoinNodeOS / 5tratumOS:** über den Store `deepdance-solo-pools-store`. Das Dashboard läuft auf Port **8786**.

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useApp, useLoad } from "../store.tsx";
 import { tr } from "../lib/i18n.ts";
-import { ago, duration, hashrate, limitTone, mhz, mv, num, poolText, temp, valueText, watts } from "../lib/format.ts";
+import { ago, diffText, duration, hashrate, limitTone, mhz, mv, num, poolText, temp, valueText, watts } from "../lib/format.ts";
 import type { Limits, MinerDetail, MinerSummary, Pool, WriteResult } from "../lib/types.ts";
 import { Cards, Confirm, Field, Loading, Message, Panel, Table, errorText } from "../ui.tsx";
 import { MinerStatus } from "./Overview.tsx";
@@ -131,18 +131,71 @@ function PoolPanel({ m, pools, onDone }: { m: MinerDetail; pools: Pool[]; onDone
               <Field id="fbpool" label={tr("Neuer Fallback")}>
                 <select id="fbpool" value={fb} onChange={(e) => setFb(e.target.value)}>
                   <option value="keep">{tr("unverändert")}</option>
-                  <option value="0">{tr("kein Fallback")}</option>
+                  {m.can_clear_fallback ? <option value="0">{tr("kein Fallback")}</option> : null}
                   {pools.map((p) => <option key={p.id} value={p.id}>{p.coin} · {p.name}</option>)}
                 </select>
               </Field>
             ) : null}
           </div>
-          <Field id="restart" label={tr("Danach neu starten (Pool-Änderungen wirken erst nach einem Neustart)")} check>
-            <input id="restart" type="checkbox" checked={restart} onChange={(e) => setRestart(e.target.checked)} />
-          </Field>
+          {m.pool_change_needs_restart ? (
+            <Field id="restart" label={tr("Danach neu starten (Pool-Änderungen wirken erst nach einem Neustart)")} check>
+              <input id="restart" type="checkbox" checked={restart} onChange={(e) => setRestart(e.target.checked)} />
+            </Field>
+          ) : <p className="note">{tr("Wirkt sofort: Der Miner verbindet sich ohne Neustart mit dem neuen Pool.")}</p>}
+          {m.dual_pool?.active_mode === 1 ? <p className="note">{tr("Im Dual-Pool-Modus rechnet der Miner gleichzeitig für Hauptpool und Fallback.")}</p> : null}
           <button type="button" className="btn" disabled={busy || !canApply || !m.online} onClick={apply}>{busy ? tr("Bitte warten …") : tr("Übernehmen")}</button>
         </div>
       )}
+      {note ? <div style={{ marginTop: ".8rem" }}><Message tone={note.tone}>{note.text}</Message></div> : null}
+    </Panel>
+  );
+}
+
+function DualPoolPanel({ m, onDone }: { m: MinerDetail; onDone: () => void }) {
+  const { api } = useApp();
+  const dp = m.dual_pool!;
+  const [mode, setMode] = useState(dp.mode);
+  const [balance, setBalance] = useState(dp.balance);
+  const [restart, setRestart] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<Note>(null);
+  const apply = async () => {
+    setBusy(true); setNote(null);
+    try { setNote(resultNote(await api.setDualPool(m.id, mode, balance, restart))); onDone(); }
+    catch (e) { setNote({ tone: "bad", text: errorText(e) }); } finally { setBusy(false); }
+  };
+  const modeChange = mode !== dp.active_mode;
+  const mainName = m.main_pool?.name ?? m.main_pool?.url ?? tr("Hauptpool");
+  const fbName = m.fallback_pool?.name ?? m.fallback_pool?.url ?? tr("Fallback");
+  return (
+    <Panel title={tr("Dual-Pool")}>
+      <p className="note">{tr("Der NerdQAxe kann zwei Pools gleichzeitig bedienen und die Hashrate in Prozent aufteilen. Der zweite Pool ist der Fallback-Eintrag.")}</p>
+      <p>{tr("Läuft jetzt:")} <b>{dp.active_mode === 1 ? tr("Dual-Pool") : tr("Failover")}</b>
+        {dp.active_mode === 1 ? ` · ${mainName} ${dp.balance} % / ${fbName} ${100 - dp.balance} %` : ""}
+        {dp.mode !== dp.active_mode ? <span className="tone-warn"> · {tr("gespeichert ist ein anderer Modus, er gilt nach dem Neustart")}</span> : null}</p>
+      <div className="row" role="radiogroup" aria-label={tr("Modus")}>
+        {[0, 1].map((v) => (
+          <label key={v} className="row" style={{ gap: ".35rem" }}>
+            <input type="radio" name={`mode-${m.id}`} checked={mode === v} onChange={() => setMode(v)} />
+            {v === 0 ? tr("Failover (Fallback nur bei Ausfall)") : tr("Dual-Pool (beide gleichzeitig)")}
+          </label>
+        ))}
+      </div>
+      {mode === 1 ? (
+        <div className="slider-row">
+          <label htmlFor={`bal-${m.id}`}>{tr("Aufteilung")}</label>
+          <input id={`bal-${m.id}`} type="range" min={0} max={100} step={5} value={balance} onChange={(e) => setBalance(Number(e.target.value))} />
+          <output htmlFor={`bal-${m.id}`}>{balance} / {100 - balance}</output>
+        </div>
+      ) : null}
+      {mode === 1 ? <p className="note">{mainName}: <b>{balance} %</b> · {fbName}: <b>{100 - balance} %</b></p> : null}
+      {modeChange ? (
+        <Field id={`dprestart-${m.id}`} label={tr("Danach neu starten (der Moduswechsel gilt erst nach einem Neustart)")} check>
+          <input id={`dprestart-${m.id}`} type="checkbox" checked={restart} onChange={(e) => setRestart(e.target.checked)} />
+        </Field>
+      ) : mode === 1 ? <p className="note">{tr("Die Aufteilung wirkt sofort.")}</p> : null}
+      <button type="button" className="btn" disabled={busy || !m.online || (mode === 1 && !m.fallback_pool)} onClick={apply}>{busy ? tr("Bitte warten …") : tr("Übernehmen")}</button>
+      {mode === 1 && !m.fallback_pool ? <p className="note">{tr("Trag zuerst oben einen zweiten Pool als Fallback ein.")}</p> : null}
       {note ? <div style={{ marginTop: ".8rem" }}><Message tone={note.tone}>{note.text}</Message></div> : null}
     </Panel>
   );
@@ -289,19 +342,22 @@ function Detail({ id }: { id: number }) {
       <p><a href="#/miner">← {tr("alle Miner")}</a></p>
       <Panel title={m.name} actions={<MinerStatus m={m} />}>
         {!m.online ? <Message tone="bad">{tr("Nicht erreichbar:")} {m.error ?? "–"} · {tr("zuletzt gesehen")} {ago(m.last_seen)}</Message> : null}
-        {m.violations.length ? <Message tone="bad">{tr("Über einer Schutzgrenze:")} {m.violations.join(", ")}</Message> : null}
+        {m.violations.length ? <Message tone="bad">{tr("Über einer Schutzgrenze:")} {m.violations.join(", ")}. {tr("Senken ist jederzeit möglich, Erhöhen erst wieder unter der Grenze.")}</Message> : null}
         <Cards cards={[
           { key: "hr", label: tr("Hashrate"), value: hashrate(m.hashrate_ghs) },
           { key: "temp", label: tr("Temperatur"), value: temp(m.temp), hint: m.vr_temp !== null ? `VR ${temp(m.vr_temp)}` : undefined, tone: limitTone(m.temp, m.limits.max_temp) },
-          { key: "power", label: tr("Leistung"), value: watts(m.power), hint: m.efficiency_jth !== null ? `${num(m.efficiency_jth, 1)} J/TH` : undefined, tone: limitTone(m.power, m.limits.max_power) },
+          { key: "power", label: tr("Leistung"), value: watts(m.power), tone: limitTone(m.power, m.limits.max_power),
+            hint: [m.efficiency_jth !== null ? `${num(m.efficiency_jth, 1)} J/TH` : "", m.current_a !== null ? `${num(m.current_a, 2)} A${m.max_current_a ? ` / max ${num(m.max_current_a, 0)} A` : ""}` : ""].filter(Boolean).join(" · ") || undefined },
           { key: "clock", label: tr("Takt"), value: mhz(m.frequency), hint: mv(m.core_voltage) },
           { key: "shares", label: tr("Shares"), value: `${m.shares_accepted ?? "–"} / ${m.shares_rejected ?? "–"}`, hint: tr("angenommen / abgelehnt") },
-          { key: "best", label: tr("Bester Diff"), value: valueText(m.best_diff), hint: `${tr("Sitzung")}: ${valueText(m.best_session_diff)}` },
+          { key: "best", label: tr("Bester Diff"), value: diffText(m.best_diff), hint: `${tr("Sitzung")}: ${diffText(m.best_session_diff)}` },
+          ...(m.found_blocks !== null && m.found_blocks !== undefined ? [{ key: "blocks", label: tr("Blöcke gefunden"), value: String(m.found_blocks), tone: m.found_blocks > 0 ? "ok" as const : undefined }] : []),
           { key: "up", label: tr("Laufzeit"), value: duration(m.uptime) },
           { key: "hw", label: tr("Gerät"), value: `${m.asic ?? "–"}${m.asic_count && m.asic_count > 1 ? ` × ${m.asic_count}` : ""}`, hint: `${m.board ?? ""} · ${m.firmware ?? ""} · ${m.host}` },
         ]} />
       </Panel>
       <PoolPanel m={m} pools={pools ?? []} onDone={done} />
+      {m.dual_pool ? <DualPoolPanel key={`d${m.id}-${m.dual_pool.mode}-${m.dual_pool.balance}`} m={m} onDone={done} /> : null}
       <TuningPanel key={`t${m.id}-${m.frequency}-${m.core_voltage}`} m={m} onDone={done} />
       <LimitsPanel key={`l${m.id}-${JSON.stringify(m.custom_limits)}`} m={m} onDone={done} />
       <ManagePanel m={m} onDone={done} />

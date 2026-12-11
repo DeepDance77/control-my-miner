@@ -62,6 +62,9 @@ export class ApiClient {
   setTuning(id: number, frequency: number, coreVoltage: number, enableOverclock = false) {
     return this.request<WriteResult>("POST", `/api/miners/${id}/tuning`, { frequency, core_voltage: coreVoltage, enable_overclock: enableOverclock });
   }
+  setDualPool(id: number, mode: number, balance: number, restart: boolean) {
+    return this.request<WriteResult>("POST", `/api/miners/${id}/dual-pool`, { mode, balance, restart }, undefined, 30000);
+  }
   resetTuning(id: number) { return this.request<WriteResult>("POST", `/api/miners/${id}/tuning/reset`); }
 
   coins() { return this.request<Coin[]>("GET", "/api/coins"); }

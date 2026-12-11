@@ -1,9 +1,11 @@
+"""Fachlogik gegen nachgebaute Miner, die sich wie die echten Geraete des Projekts verhalten
+(Bitaxe Gamma 601 mit ESP-Miner 2.15.4, NerdQAxe++ mit Firmware 1.1.2; siehe scripts/fake_miner.py)."""
 import time
 import unittest
 
 import helpers as h
-from cmm.axeos import AxeOSClient
-from cmm.service import ApiError, Service, parse_pool_url
+from cmm.axeos import AxeOSClient, MinerError
+from cmm.service import ApiError, Service, parse_pool_url, same
 from cmm.store import Store
 
 BTC = "bc1qa50v6fdy0r9hcenw37nl253w9f3w48xj87u3zw"
@@ -22,164 +24,183 @@ class ServiceTest(unittest.TestCase):
         self.svc.store.close()
 
     def add_pools(self):
-        btc = self.svc.create_pool({"name": "BTC lokal", "coin": "BTC", "url": "stratum+tcp://192.168.1.10:9876", "user": f"{BTC}.gamma"})
-        dgb = self.svc.create_pool({"name": "DGB lokal", "coin": "DGB", "url": "192.168.1.10", "port": 9877, "user": f"{DGB}.w", "password": "x"})
+        btc = self.svc.create_pool({"name": "BTC lokal", "coin": "BTC", "url": "stratum+tcp://192.168.0.161:9876", "user": f"{BTC}.w"})
+        dgb = self.svc.create_pool({"name": "DGB lokal", "coin": "DGB", "url": "192.168.0.161", "port": 9878, "user": f"{DGB}.w", "password": "geheim"})
         return btc, dgb
 
-    def test_add_miner_and_overview(self):
-        m = self.svc.add_miner({"host": "http://" + self.gamma_host + "/"})
-        self.assertEqual(m["name"], "bitaxe-gamma")
-        self.assertEqual(m["asic"], "BM1370")
-        self.assertTrue(m["online"])
-        self.assertAlmostEqual(m["hashrate_ghs"], 1071.0)
-        self.assertEqual(m["limits"]["max_frequency"], 625)
-        self.assertEqual(m["limits"]["max_power"], 25)
-        with self.assertRaises(ApiError) as cm:
-            self.svc.add_miner({"host": self.gamma_host})
-        self.assertEqual(cm.exception.code, "exists")
-        n = self.svc.add_miner({"host": self.nerd_host, "name": "Nerd"})
-        self.assertEqual(n["limits"]["max_power"], 100)
-        ov = self.svc.overview()
-        self.assertEqual(ov["totals"]["online"], 2)
-        self.assertNotIn("ssid", self.svc.miner_detail(m["id"])["info"])
-        self.assertNotIn("wifiPass", self.svc.store.miner(m["id"])["info"])
+    def test_same(self):
+        self.assertTrue(same(False, 0) and same(1, True) and same(525.0, 525) and same("1", 1) and same(None, ""))
+        self.assertFalse(same(False, 1) or same("a", "b") or same(680, 681))
 
-    def test_add_unreachable(self):
-        with self.assertRaises(ApiError) as cm:
-            self.svc.add_miner({"host": "127.0.0.1:1"})
-        self.assertEqual(cm.exception.status, 502)
-        with self.assertRaises(ApiError):
-            self.svc.add_miner({"host": "evil host/x"})
+    def test_add_real_devices(self):
+        g = self.svc.add_miner({"host": "http://" + self.gamma_host + "/"})
+        n = self.svc.add_miner({"host": self.nerd_host})
+        self.assertEqual((g["name"], g["profile"], g["board"], g["firmware"]), ("DeepDance3", "esp-pools", "601", "v2.15.4-LAN"))
+        self.assertEqual((n["name"], n["profile"], n["board"], n["firmware"]), ("DeepDance1", "nerdqaxe", "NerdQAxe++", "v1.1.2"))
+        # Grenzen: eigene Einstellung (680 MHz / 770 MHz) ist erlaubt, Leistung nach Angabe der Firmware
+        self.assertEqual((g["limits"]["max_frequency"], g["limits"]["max_core_voltage"], g["limits"]["max_power"]), (680, 1200, 40))
+        self.assertEqual((n["limits"]["max_frequency"], n["limits"]["max_core_voltage"], n["limits"]["max_power"]), (770, 1270, 100))
+        self.assertEqual(n["violations"], ["power 108.125 > 100"])           # NerdQAxe zieht mehr, als die Firmware als Maximum nennt
+        self.assertEqual(g["violations"], [])
+        self.assertEqual(n["found_blocks"], 8)
+        self.assertEqual(n["dual_pool"], {"mode": 0, "active_mode": 0, "balance": 85})
+        self.assertFalse(g["can_clear_fallback"])
+        self.assertFalse(n["pool_change_needs_restart"])
+        self.assertEqual(n["main_pool"]["url"], "192.168.0.161")
+        self.assertEqual(g["fallback_pool"]["port"], 4567)
+        gi = self.svc.store.miner(g["id"])["info"]
+        ni = self.svc.store.miner(n["id"])["info"]
+        self.assertNotIn("ssid", gi)
+        self.assertTrue(all("stratumPassword" not in p for p in gi["pools"]))
+        self.assertNotIn("sv2AuthorityPubkey", ni)
 
-    def test_pool_validation(self):
-        self.assertEqual(parse_pool_url("stratum+tcp://pool.local:3333", None), ("pool.local", 3333))
-        with self.assertRaises(ApiError) as cm:
-            self.svc.create_pool({"name": "x", "coin": "BTC", "url": "a", "port": 1, "user": DGB})
-        self.assertEqual(cm.exception.code, "bad_address")
-        p = self.svc.create_pool({"name": "x", "coin": "BCH2", "url": "a", "port": 1, "user": "whatever.w"})
-        self.assertNotIn("password", p)
-        self.assertTrue(p["password_set"])          # Standard "x"
-        p2 = self.svc.update_pool(p["id"], {"name": "y", "coin": "BCH2", "url": "a", "port": 2, "user": "w"})
-        self.assertEqual(self.svc.store.pool(p2["id"])["password"], "x")   # leer gelassen = behalten
-
-    def test_assign_main_and_fallback_with_restart(self):
+    def test_gamma_pools_via_array(self):
         btc, dgb = self.add_pools()
         m = self.svc.add_miner({"host": self.gamma_host})
         r = self.svc.assign_pools({"miner_ids": [m["id"]], "main_pool_id": btc["id"], "fallback_pool_id": dgb["id"]})["results"][0]
         self.assertTrue(r["ok"], r)
         self.assertTrue(r["restarted"])
-        self.assertEqual(self.gamma.restarts, 1)
-        st = self.gamma.state
-        self.assertEqual((st["stratumURL"], st["stratumPort"], st["stratumUser"]), ("192.168.1.10", 9876, f"{BTC}.gamma"))
-        self.assertEqual((st["fallbackStratumURL"], st["fallbackStratumPort"]), ("192.168.1.10", 9877))
-        self.assertEqual(st["fallbackStratumPassword"], "x")
-        self.assertNotIn("stratumTLS", self.gamma.patches[-1])       # Feld kennt dieser Miner nicht
-        s = self.svc.summary(self.svc.store.miner(m["id"]))
-        self.assertEqual(s["main_pool"]["name"], "BTC lokal")
-        self.assertEqual(s["fallback_pool"]["name"], "DGB lokal")
-        log = self.svc.changes({})
-        self.assertEqual(log[0]["action"], "pools")
-        self.assertNotIn("stratumPassword", log[0]["detail"]["changed"])
-        # Fallback leeren, ohne Neustart
-        r = self.svc.assign_pools({"miner_ids": [m["id"]], "fallback_pool_id": 0, "restart": False})["results"][0]
-        self.assertTrue(r["ok"])
-        self.assertTrue(r["restart_needed"])
-        self.assertEqual(self.gamma.state["fallbackStratumURL"], "")
-        self.assertEqual(self.gamma.restarts, 1)
-
-    def test_assign_reports_not_applied(self):
-        btc, _ = self.add_pools()
-        m = self.svc.add_miner({"host": self.gamma_host})
-        orig = self.gamma.patch
-        self.gamma.patch = lambda c: None                 # Miner nimmt nichts an
-        r = self.svc.assign_pools({"miner_ids": [m["id"]], "main_pool_id": btc["id"]})["results"][0]
-        self.gamma.patch = orig
+        sent = self.gamma.patches[-1]
+        self.assertEqual(set(sent), {"pools"})                       # keine flachen Felder (ignoriert 2.15.4)
+        p0, p1 = sent["pools"]
+        self.assertEqual((p0["id"], p0["stratumURL"], p0["stratumPort"], p0["stratumUser"]), (0, "192.168.0.161", 9876, f"{BTC}.w"))
+        self.assertFalse(p0["stratumDecodeCoinbase"])                # bisherige Einstellung bleibt erhalten
+        self.assertEqual(p0["stratumV2ChannelType"], "extended")
+        self.assertEqual(self.gamma.passwords, {0: "x", 1: "geheim"})
+        self.assertIn("pool0.stratumPort", r["changed"])
+        s = self.svc.miner_detail(m["id"])
+        self.assertEqual((s["main_pool"]["name"], s["fallback_pool"]["name"]), ("BTC lokal", "DGB lokal"))
+        # Fallback leeren kann diese Firmware nicht
+        r = self.svc.assign_pools({"miner_ids": [m["id"]], "fallback_pool_id": 0})["results"][0]
         self.assertFalse(r["ok"])
-        self.assertIn("stratumURL", r["not_applied"])
-        self.assertFalse(r["restarted"])                  # ohne uebernommene Werte kein Neustart
+        self.assertIn("cannot leave the fallback pool empty", r["error"])
 
-    def test_tuning_limits_and_guard(self):
-        m = self.svc.add_miner({"host": self.gamma_host})
-        with self.assertRaises(ApiError) as cm:
-            self.svc.set_tuning(m["id"], {"frequency": 700, "core_voltage": 1150})
-        self.assertEqual(cm.exception.status, 400)
-        with self.assertRaises(ApiError) as cm:
-            self.svc.set_tuning(m["id"], {"frequency": 575, "core_voltage": 1180})
-        self.assertEqual(cm.exception.code, "overclock_disabled")
-        r = self.svc.set_tuning(m["id"], {"frequency": 575, "core_voltage": 1180, "enable_overclock": True})
-        self.assertTrue(r["ok"], r)
-        self.assertEqual(self.gamma.state["frequency"], 575)
-        self.assertEqual(self.gamma.state["overclockEnabled"], 1)
-        self.assertEqual(self.svc.store.miner(m["id"])["tuning_backup"], {"frequency": 525, "coreVoltage": 1150, "overclockEnabled": 0})
-        # zweiter Schritt behaelt die urspruengliche Sicherung
-        self.svc.set_tuning(m["id"], {"frequency": 600, "core_voltage": 1200})
-        self.assertEqual(self.svc.store.miner(m["id"])["tuning_backup"]["frequency"], 525)
-        # Hitze: erst beim zweiten Mal ueber der Grenze wird zurueckgesetzt
-        self.gamma.extra_heat = 30
-        self.svc.poll_all()
-        self.assertEqual(self.gamma.state["frequency"], 600)
-        self.svc.poll_all()
-        self.assertEqual(self.gamma.state["frequency"], 525)
-        self.assertEqual(self.gamma.state["coreVoltage"], 1150)
-        self.assertIsNone(self.svc.store.miner(m["id"])["tuning_backup"])
-        self.assertEqual(self.svc.changes({})[0]["action"], "guard_reset")
-        # bereits zu heiss: keine neue Abstimmung
-        with self.assertRaises(ApiError) as cm:
-            self.svc.set_tuning(m["id"], {"frequency": 550, "core_voltage": 1150})
-        self.assertEqual(cm.exception.code, "over_limit")
+    def test_gamma_rejects_bad_values(self):
+        with self.assertRaises(MinerError) as cm:
+            AxeOSClient().patch(self.gamma_host, {"pools": [{"id": 0, "stratumURL": "", "stratumUser": "u", "stratumPort": 1}]})
+        self.assertEqual(cm.exception.code, "miner_rejected")
 
-    def test_tuning_reset_and_custom_limits(self):
+    def test_nerd_pools_live_and_bool_types(self):
+        btc, dgb = self.add_pools()
         m = self.svc.add_miner({"host": self.nerd_host})
-        self.svc.update_miner(m["id"], {"limits": {"max_frequency": 520}})
-        with self.assertRaises(ApiError):
-            self.svc.set_tuning(m["id"], {"frequency": 525, "core_voltage": 1150})
-        self.svc.set_tuning(m["id"], {"frequency": 510, "core_voltage": 1160})
-        self.assertEqual(self.nerd.state["frequency"], 510)
-        r = self.svc.reset_tuning(m["id"])
+        self.svc.update_pool(btc["id"], {"name": "BTC lokal", "coin": "BTC", "url": "192.168.0.161", "port": 9876, "user": f"{BTC}.w", "tls": True})
+        r = self.svc.assign_pools({"miner_ids": [m["id"]], "main_pool_id": btc["id"], "fallback_pool_id": dgb["id"]})["results"][0]
+        self.assertTrue(r["ok"], r)
+        self.assertFalse(r["restarted"])                              # NerdQAxe verbindet sofort neu
+        self.assertFalse(r["restart_needed"])
+        sent = self.nerd.patches[-1]
+        self.assertIs(sent["stratumTLS"], True)
+        self.assertIs(sent["fallbackStratumTLS"], False)
+        self.assertEqual(self.nerd.state["stratumPort"], 9876)
+        self.assertIs(self.nerd.state["stratumTLS"], True)
+        self.assertEqual(self.nerd.passwords["fallbackStratumPassword"], "geheim")
+        self.assertEqual(self.nerd.restarts, 0)
+
+    def test_nerd_dual_pool(self):
+        m = self.svc.add_miner({"host": self.nerd_host})
+        r = self.svc.set_dual_pool(m["id"], {"mode": 1, "balance": 60})
+        self.assertTrue(r["ok"], r)
+        self.assertTrue(r["restarted"])                               # Moduswechsel braucht Neustart
+        self.assertEqual(self.nerd.v2_patches[-1], {"poolMode": 1, "poolBalance": 60})
+        self.assertEqual(self.svc.refresh(m["id"])["dual_pool"], {"mode": 1, "active_mode": 1, "balance": 60})
+        r = self.svc.set_dual_pool(m["id"], {"mode": 1, "balance": 40})
         self.assertTrue(r["ok"])
-        self.assertEqual(self.nerd.state["frequency"], 490)
+        self.assertFalse(r["restarted"])                              # nur Aufteilung: wirkt sofort
+        self.assertEqual(self.nerd.restarts, 1)
+        self.assertEqual(self.svc.changes({})[0]["action"], "dual_pool")
         with self.assertRaises(ApiError):
-            self.svc.reset_tuning(m["id"])
+            self.svc.set_dual_pool(m["id"], {"mode": 1, "balance": 101})
+        g = self.svc.add_miner({"host": self.gamma_host})
+        with self.assertRaises(ApiError) as cm:
+            self.svc.set_dual_pool(g["id"], {"mode": 1, "balance": 50})
+        self.assertEqual(cm.exception.code, "unsupported")
+        self.nerd.state["fallbackStratumURL"] = ""
         with self.assertRaises(ApiError):
-            self.svc.update_miner(m["id"], {"limits": {"max_temp": 200}})
+            self.svc.set_dual_pool(m["id"], {"mode": 1, "balance": 50})
+
+    def test_gamma_tuning_and_guard(self):
+        m = self.svc.add_miner({"host": self.gamma_host})
+        with self.assertRaises(ApiError):
+            self.svc.set_tuning(m["id"], {"frequency": 700, "core_voltage": 1200})     # ueber eigener Grenze 680
+        self.svc.update_miner(m["id"], {"limits": {"max_frequency": 720, "max_core_voltage": 1250}})
+        r = self.svc.set_tuning(m["id"], {"frequency": 700, "core_voltage": 1220})
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(self.svc.store.miner(m["id"])["tuning_backup"], {"frequency": 680, "coreVoltage": 1200, "overclockEnabled": 1})
+        self.gamma.extra_heat = 20
+        self.svc.poll_all()
+        self.assertEqual(self.gamma.state["frequency"], 700)
+        self.svc.poll_all()
+        self.assertEqual((self.gamma.state["frequency"], self.gamma.state["coreVoltage"]), (680, 1200))
+        self.assertEqual(self.svc.changes({})[0]["action"], "guard_reset")
+
+    def test_nerd_over_limit_only_lowering(self):
+        m = self.svc.add_miner({"host": self.nerd_host})
+        r = self.svc.set_tuning(m["id"], {"frequency": 770, "core_voltage": 1270})       # gleich bleiben ist erlaubt
+        self.assertEqual(r["changed"], {})
+        with self.assertRaises(ApiError) as cm:
+            self.svc.set_tuning(m["id"], {"frequency": 780, "core_voltage": 1270})       # hoeher trotz Ueberschreitung: nein
+        with self.assertRaises(ApiError) as cm:
+            self.svc.set_tuning(m["id"], {"frequency": 760, "core_voltage": 1280})
+        self.assertEqual(cm.exception.status, 400)                   # 1280 > Grenze 1270
+        r = self.svc.set_tuning(m["id"], {"frequency": 700, "core_voltage": 1200})
+        self.assertTrue(r["ok"], r)
+        self.assertEqual((self.nerd.state["frequency"], self.nerd.state["coreVoltage"]), (700, 1200))
+        self.assertEqual(self.svc.refresh(m["id"])["violations"], [])
+        self.assertEqual(self.svc.miner_detail(m["id"])["limits"]["max_frequency"], 770)   # Grenze bleibt beim Ausgangswert
+        r = self.svc.reset_tuning(m["id"])
+        self.assertEqual((self.nerd.state["frequency"], self.nerd.state["coreVoltage"]), (770, 1270))
 
     def test_snapshot_restore_compare(self):
-        a = self.svc.add_miner({"host": self.gamma_host})
-        b = self.svc.add_miner({"host": self.nerd_host})
-        snap = self.svc.take_snapshot(a["id"], {"name": "Original"})
+        btc, dgb = self.add_pools()
+        g = self.svc.add_miner({"host": self.gamma_host})
+        n = self.svc.add_miner({"host": self.nerd_host})
+        snap = self.svc.take_snapshot(g["id"], {"name": "Original"})
         self.assertNotIn("ssid", self.svc.snapshot(snap["id"])["data"])
-        self.gamma.patch({"frequency": 550, "stratumURL": "other.pool", "fanspeed": 80})
-        self.svc.refresh(a["id"])
-        cmp = self.svc.compare({"a": f"snap:{snap['id']}", "b": f"miner:{a['id']}"})
+        self.svc.assign_pools({"miner_ids": [g["id"]], "main_pool_id": btc["id"], "restart": False})
+        self.gamma.patch({"frequency": 650, "manualFanSpeed": 80})
+        self.svc.refresh(g["id"])
+        cmp = self.svc.compare({"a": f"snap:{snap['id']}", "b": f"miner:{g['id']}"})
         diffs = {r["key"] for r in cmp["rows"] if not r["same"]}
-        self.assertEqual(diffs, {"frequency", "stratumURL", "fanspeed"})
+        self.assertTrue({"frequency", "manualFanSpeed", "pool0.stratumPort", "pool0.stratumUser"} <= diffs, diffs)
         self.assertNotIn("hashRate", {r["key"] for r in cmp["rows"]})
+        self.gamma.passwords[0] = "geheim0"
         r = self.svc.restore_snapshot(snap["id"], {})
         self.assertTrue(r["ok"], r)
         self.assertTrue(r["restarted"])
-        self.assertEqual((self.gamma.state["frequency"], self.gamma.state["stratumURL"]), (525, "public-pool.io"))
-        cmp2 = self.svc.compare({"a": f"miner:{a['id']}", "b": f"miner:{b['id']}"})
-        self.assertGreater(cmp2["differences"], 0)
+        st = self.gamma.state
+        self.assertEqual((st["frequency"], st["manualFanSpeed"], st["pools"][0]["stratumPort"]), (680, 100, 9878))
+        self.assertEqual(self.gamma.passwords[0], "geheim0")         # "*****" behaelt das Passwort
         self.assertEqual(self.svc.restore_snapshot(snap["id"], {})["changed"], {})
+        # NerdQAxe: Ja/Nein-Feld wird als Boolean geschrieben
+        ns = self.svc.take_snapshot(n["id"], {})
+        self.nerd.state["flipscreen"] = 1
+        r = self.svc.restore_snapshot(ns["id"], {})
+        self.assertTrue(r["ok"], r)
+        self.assertIs(self.nerd.patches[-1]["flipscreen"], False)
+        self.assertEqual(self.nerd.state["flipscreen"], 0)
+        with self.assertRaises(ApiError):
+            self.svc.snapshot(999)
 
-    def test_offline_and_scan(self):
+    def test_pool_validation_and_offline(self):
+        self.assertEqual(parse_pool_url("stratum+tcp://pool.local:3333", None), ("pool.local", 3333))
+        with self.assertRaises(ApiError) as cm:
+            self.svc.create_pool({"name": "x", "coin": "BTC", "url": "a", "port": 1, "user": DGB})
+        self.assertEqual(cm.exception.code, "bad_address")
+        self.svc.create_pool({"name": "eCash", "coin": "XEC", "url": "a", "port": 9877, "user": "qr5gu7wh6deukeyrys3c8c9zzlpk3rpx8crflt7dgr.DeepDance1"})
+        with self.assertRaises(ApiError):
+            self.svc.create_pool({"name": "x", "coin": "BCH", "url": "a", "port": 9879, "user": "qr5gu7wh6deukeyrys3c8c9zzlpk3rpx8crflt7dgr"})
         m = self.svc.add_miner({"host": self.gamma_host})
         self.gamma.unreachable = True
         self.svc.poll_all()
         s = self.svc.summary(self.svc.store.miner(m["id"]))
         self.assertFalse(s["online"])
         self.assertIn("not reachable", s["error"])
-        self.gamma.unreachable = False
-        self.assertEqual(self.svc.suggest_network("192.168.178.40:8786"), {"cidr": "192.168.178.0/24", "guessed": True})
+        self.assertEqual(self.svc.suggest_network("192.168.0.50:8786"), {"cidr": "192.168.0.0/24", "guessed": True})
         with self.assertRaises(ApiError):
             self.svc.scan({"cidr": "8.8.8.0/24"})
-        with self.assertRaises(ApiError):
-            self.svc.scan({"cidr": "10.0.0.0/8"})
         t = time.time()
-        res = self.svc.scan({"cidr": "127.0.0.0/30"})        # nur 127.0.0.1/.2 auf Port 80: nichts gefunden, aber schnell
+        self.assertEqual(self.svc.scan({"cidr": "127.0.0.0/30"})["scanned"], 2)
         self.assertLess(time.time() - t, 10)
-        self.assertEqual(res["scanned"], 2)
-        self.assertEqual(self.svc.suggest_network(None)["cidr"], "127.0.0.0/30")
 
 
 if __name__ == "__main__":

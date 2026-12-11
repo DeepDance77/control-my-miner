@@ -102,6 +102,7 @@ function Assign({ pools }: { pools: Pool[] }) {
               </select>
             </Field>
           </div>
+          <p className="note">{tr("NerdQAxe übernimmt Pools sofort. Bitaxe braucht einen Neustart. Bei Bitaxe mit Firmware ab 2.15 kann der Fallback nicht leer bleiben.")}</p>
           <Field id="arestart" label={tr("Danach neu starten (Pool-Änderungen wirken erst nach einem Neustart)")} check>
             <input id="arestart" type="checkbox" checked={restart} onChange={(e) => setRestart(e.target.checked)} />
           </Field>
