@@ -12,13 +12,13 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from .addresses import COINS, AddressError, check_stratum_user
+from .addresses import COINS, AddressError, check_stratum_user, with_worker
 from .axeos import (POOL_FIELDS, RESTORABLE, AxeOSClient, MinerError, coerce, diff, dual_pool, flat_view, hosts_in, merge,
                     needs_restart, normalize_host, pool_changes, profile_of, restorable, strip_secrets, using_fallback)
 from .store import Store
 
 log = logging.getLogger("cmm")
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 # Vorschlaege fuer Schutzgrenzen je ASIC-Typ. ANNAHMEN; pro Miner anpassbar. Laeuft der Miner beim Hinzufuegen schon
 # hoeher, gilt sein Wert als Grenze (sonst koennte man die eigene Einstellung nicht mehr anfassen).
@@ -382,7 +382,8 @@ class Service:
 
     # ------------------------------------------------------------------ Pools
     def coins(self) -> list[dict]:
-        return [{"code": c.code, "name": c.name, "checked": c.checked} for c in COINS.values()]
+        return [{"code": c.code, "name": c.name, "checked": c.checked, "default_port": c.default_port, "default_name": c.default_name}
+                for c in COINS.values()]
 
     @staticmethod
     def _public_pool(p: dict) -> dict:
@@ -393,13 +394,17 @@ class Service:
 
     def _clean_pool(self, b: Any, old: dict | None = None) -> dict:
         b = b if isinstance(b, dict) else {}
-        name = str(b.get("name", "")).strip()[:60]
-        if not name:
-            raise ApiError(400, "invalid", "name is required", {"name": "required"})
         coin = str(b.get("coin", "")).upper()
         if coin not in COINS:
             raise ApiError(400, "invalid", "unknown coin", {"coin": "unknown"})
-        url, port = parse_pool_url(str(b.get("url", "")), b.get("port"))
+        known = COINS[coin]
+        name = str(b.get("name", "")).strip()[:60] or known.default_name or ""   # bei eigenen Coins ergaenzt sich der Name selbst
+        if not name:
+            raise ApiError(400, "invalid", "name is required", {"name": "required"})
+        port_in = b.get("port")
+        if port_in in (None, "") and known.default_port and not re.search(r":\d{1,5}/?$", str(b.get("url", "")).strip()):
+            port_in = known.default_port
+        url, port = parse_pool_url(str(b.get("url", "")), port_in)
         user = str(b.get("user", "")).strip()
         if len(user) > 128:
             raise ApiError(400, "invalid", "user name too long", {"user": "max 128"})
@@ -462,10 +467,11 @@ class Service:
             try:
                 info = self.client.info(m["host"])        # frisch und vollstaendig (gespeicherte Werte sind ohne Geheimnisse)
                 changes: dict = {}
-                if main:
-                    changes = merge(changes, pool_changes(info, "main", main))
+                if main:   # ohne ".worker" im Pool-Benutzer wird der Miner-Name als Worker angehaengt
+                    changes = merge(changes, pool_changes(info, "main", {**main, "user": with_worker(main["user"], m["name"])}))
                 if fb_id not in (None, ""):
-                    changes = merge(changes, pool_changes(info, "fallback", fallback))
+                    fb_eff = {**fallback, "user": with_worker(fallback["user"], m["name"])} if fallback else None
+                    changes = merge(changes, pool_changes(info, "fallback", fb_eff))
                 res = self._write(m, changes, "pools", restart,
                                   {"main": main["name"] if main else None,
                                    "fallback": (fallback["name"] if fallback else "-") if fb_id not in (None, "") else None})

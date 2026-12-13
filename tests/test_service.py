@@ -75,6 +75,29 @@ class ServiceTest(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertIn("cannot leave the fallback pool empty", r["error"])
 
+    def test_known_coin_fills_name_and_port(self):
+        p = self.svc.create_pool({"coin": "DGB", "url": "192.168.0.161", "user": DGB})
+        self.assertEqual((p["name"], p["port"]), ("DigiByte Solo Pool", 9878))
+        q = self.svc.create_pool({"name": "Mein Pool", "coin": "BTC", "url": "10.0.0.2", "port": 3333, "user": BTC})
+        self.assertEqual((q["name"], q["port"]), ("Mein Pool", 3333))                 # eigene Eingaben bleiben
+        with self.assertRaises(ApiError):                                             # unbekannter Coin: Name und Port bleiben Pflicht
+            self.svc.create_pool({"coin": "OTHER", "url": "a", "user": "u"})
+        codes = {c["code"]: c for c in self.svc.coins()}
+        self.assertEqual([codes[k]["default_port"] for k in ("PPC", "XEC", "DGB", "BCH", "BCH2", "BTC", "BTCS")],
+                         [9876, 9877, 9878, 9879, 9880, 9881, 9882])
+
+    def test_worker_name_from_miner_name(self):
+        p = self.svc.create_pool({"coin": "BTC", "url": "192.168.0.161", "user": BTC})   # kein .worker
+        w = self.svc.create_pool({"name": "mit Worker", "coin": "DGB", "url": "192.168.0.161", "port": 9878, "user": f"{DGB}.eigen"})
+        g = self.svc.add_miner({"host": self.gamma_host})
+        n = self.svc.add_miner({"host": self.nerd_host})
+        r = self.svc.assign_pools({"miner_ids": [g["id"], n["id"]], "main_pool_id": p["id"], "fallback_pool_id": w["id"]})["results"]
+        self.assertTrue(all(x["ok"] for x in r), r)
+        self.assertEqual(self.gamma.patches[-1]["pools"][0]["stratumUser"], f"{BTC}.DeepDance3")   # Miner-Name als Worker
+        self.assertEqual(self.gamma.patches[-1]["pools"][1]["stratumUser"], f"{DGB}.eigen")         # eigener Worker bleibt
+        self.assertEqual(self.nerd.patches[-1]["stratumUser"], f"{BTC}.DeepDance1")
+        self.assertEqual(self.svc.store.pool(p["id"])["user"], BTC)                                  # gespeicherter Pool bleibt unveraendert
+
     def test_gamma_rejects_bad_values(self):
         with self.assertRaises(MinerError) as cm:
             AxeOSClient().patch(self.gamma_host, {"pools": [{"id": 0, "stratumURL": "", "stratumUser": "u", "stratumPort": 1}]})

@@ -41,6 +41,15 @@ class AddressTest(unittest.TestCase):
         self.bad("BCH", xec)
         self.bad("XEC", "bitcoincash:qr8t5jaywy4zqus7kvrvxltxxhxjldg35cdlq47hyh")
 
+    def test_bitcoin_silver_and_worker(self):
+        from cmm.addresses import with_worker, worker_name
+        self.bad("BTCS", "bc1qa50v6fdy0r9hcenw37nl253w9f3w48xj87u3zw")
+        self.ok("BTCS", "BTnhorL7o36FbEgohbNiCgisToS3PSAoAx")
+        self.assertEqual(with_worker("abc", "Deep Dance.1"), "abc.Deep_Dance_1")
+        self.assertEqual(with_worker("abc.x", "m"), "abc.x")
+        self.assertEqual(with_worker("bitcoincash:qr8", "m1"), "bitcoincash:qr8.m1")
+        self.assertEqual(worker_name("  "), "")
+
     def test_unchecked_and_user(self):
         self.ok("BCH2", "irgendwas")
         r = check_stratum_user("BTC", "bc1qa50v6fdy0r9hcenw37nl253w9f3w48xj87u3zw.gamma")

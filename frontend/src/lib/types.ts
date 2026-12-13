@@ -24,7 +24,7 @@ export interface Overview {
   totals: { miners: number; online: number; hashrate_ghs: number; power: number };
 }
 
-export interface Coin { code: string; name: string; checked: boolean }
+export interface Coin { code: string; name: string; checked: boolean; default_port: number | null; default_name: string | null }
 export interface Pool { id: number; name: string; coin: string; url: string; port: number; user: string; tls: boolean; password_set: boolean; created_at: number }
 export interface PoolInput { name: string; coin: string; url: string; port: number | string; user: string; password?: string | null; tls: boolean }
 

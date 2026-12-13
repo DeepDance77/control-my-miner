@@ -25,15 +25,18 @@ class Coin:
     hrp: str | None = None                                # Bech32-Praefix
     cashaddr: str | None = None                           # CashAddr-Praefix
     checked: bool = True
+    default_port: int | None = None     # Stratum-Port unseres eigenen Solo-Pools (Vorgabe im Formular)
+    default_name: str | None = None     # Name der eigenen Solo-Pool-App
 
 
 COINS: dict[str, Coin] = {
-    "BTC": Coin("BTC", "Bitcoin", frozenset({0x00, 0x05}), hrp="bc"),
-    "BCH": Coin("BCH", "Bitcoin Cash", frozenset({0x00, 0x05}), cashaddr="bitcoincash"),
-    "BCH2": Coin("BCH2", "Bitcoin Cash II", checked=False),
-    "DGB": Coin("DGB", "DigiByte", frozenset({0x1E, 0x3F, 0x05}), hrp="dgb"),
-    "XEC": Coin("XEC", "eCash", cashaddr="ecash"),
-    "PPC": Coin("PPC", "Peercoin", frozenset({0x37, 0x75}), hrp="pc"),
+    "BTC": Coin("BTC", "Bitcoin", frozenset({0x00, 0x05}), hrp="bc", default_port=9881, default_name="Bitcoin Solo Pool"),
+    "BCH": Coin("BCH", "Bitcoin Cash", frozenset({0x00, 0x05}), cashaddr="bitcoincash", default_port=9879, default_name="Bitcoin Cash Solo Pool"),
+    "BCH2": Coin("BCH2", "Bitcoin Cash II", checked=False, default_port=9880, default_name="BCH2 Solo Pool"),
+    "BTCS": Coin("BTCS", "Bitcoin Silver", frozenset({0x1A, 0x05}), hrp="bs", default_port=9882, default_name="Bitcoin Silver Solo Pool"),
+    "DGB": Coin("DGB", "DigiByte", frozenset({0x1E, 0x3F, 0x05}), hrp="dgb", default_port=9878, default_name="DigiByte Solo Pool"),
+    "XEC": Coin("XEC", "eCash", cashaddr="ecash", default_port=9877, default_name="eCash Solo Pool"),
+    "PPC": Coin("PPC", "Peercoin", frozenset({0x37, 0x75}), hrp="pc", default_port=9876, default_name="Peercoin Solo Pool"),
     "OTHER": Coin("OTHER", "Anderer Coin", checked=False),
 }
 
@@ -194,3 +197,18 @@ def check_stratum_user(coin_code: str, user: str) -> dict:
     address = u.split(".", 1)[0]
     validate_address(coin_code, address)
     return {"checked": coin.checked, "address": address}
+
+
+def worker_name(miner_name: str) -> str:
+    """Macht aus dem Miner-Namen einen gueltigen Worker-Namen (keine Leerzeichen, Punkte oder Sonderzeichen)."""
+    w = "".join(c if c.isalnum() or c in "_-" else "_" for c in (miner_name or "").strip())
+    return w.strip("_")[:40]
+
+
+def with_worker(user: str, miner_name: str) -> str:
+    """Steht im Pool-Benutzer kein ".worker", wird der Miner-Name als Worker angehaengt. Sonst bleibt alles wie eingegeben."""
+    u = (user or "").strip()
+    if "." in u:
+        return u
+    w = worker_name(miner_name)
+    return f"{u}.{w}" if u and w else u

@@ -7,9 +7,22 @@ import { resultNote } from "./Miners.tsx";
 
 const EMPTY: PoolInput = { name: "", coin: "BTC", url: "", port: "", user: "", password: "", tls: false };
 
+/** Beim Wechsel des Coins: Name und Port nur ersetzen, wenn sie leer sind oder noch die Vorgabe des alten Coins zeigen. */
+function onCoinChange(p: PoolInput, coins: Coin[], code: string): PoolInput {
+  const old = coins.find((c) => c.code === p.coin);
+  const next = coins.find((c) => c.code === code);
+  const nameIsDefault = !p.name || p.name === old?.default_name;
+  const portIsDefault = p.port === "" || (old?.default_port != null && Number(p.port) === old.default_port);
+  return {
+    ...p, coin: code,
+    name: nameIsDefault ? (next?.default_name ?? "") : p.name,
+    port: portIsDefault ? (next?.default_port ?? "") : p.port,
+  };
+}
+
 function PoolForm({ coins, edit, onDone }: { coins: Coin[]; edit: Pool | null; onDone: () => void }) {
   const { api, reload } = useApp();
-  const [p, setP] = useState<PoolInput>(edit ? { ...edit, password: "" } : EMPTY);
+  const [p, setP] = useState<PoolInput>(edit ? { ...edit, password: "" } : { ...EMPTY, url: window.location.hostname });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<{ text: string; field?: string } | null>(null);
   const coin = coins.find((c) => c.code === p.coin);
@@ -18,7 +31,7 @@ function PoolForm({ coins, edit, onDone }: { coins: Coin[]; edit: Pool | null; o
     const body = { ...p, password: p.password ? p.password : edit ? null : "x" };
     try {
       if (edit) await api.updatePool(edit.id, body); else await api.createPool(body);
-      setP(EMPTY); await reload(); onDone();
+      setP({ ...EMPTY, url: window.location.hostname }); await reload(); onDone();
     } catch (e) {
       const d = (e as { details?: Record<string, string> }).details;
       setErr({ text: errorText(e), field: d ? Object.keys(d)[0] : undefined });
@@ -28,21 +41,21 @@ function PoolForm({ coins, edit, onDone }: { coins: Coin[]; edit: Pool | null; o
     <Panel title={edit ? tr("Pool bearbeiten: {name}", { name: edit.name }) : tr("Pool anlegen")}>
       <form onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <div className="grid2">
-          <Field id="pname" label={tr("Name")} help={tr("Frei wählbar, z. B. „BTC Solo zu Hause“")} error={err?.field === "name" ? err.text : undefined}>
-            <input id="pname" type="text" value={p.name} maxLength={60} required onChange={(e) => setP({ ...p, name: e.target.value })} />
+          <Field id="pname" label={tr("Name")} help={coin?.default_name ? tr("Bei unseren eigenen Coins leer lassen, dann trägt ControlMyMiner den Namen selbst ein.") : tr("Frei wählbar, z. B. „BTC Solo zu Hause“")} error={err?.field === "name" ? err.text : undefined}>
+            <input id="pname" type="text" value={p.name} maxLength={60} required={!coin?.default_name} placeholder={coin?.default_name ?? ""} onChange={(e) => setP({ ...p, name: e.target.value })} />
           </Field>
           <Field id="pcoin" label={tr("Coin")} help={coin && !coin.checked ? tr("Für diesen Coin prüft ControlMyMiner die Adresse nicht.") : tr("Die Auszahladresse wird für diesen Coin geprüft.")}>
-            <select id="pcoin" value={p.coin} onChange={(e) => setP({ ...p, coin: e.target.value })}>
+            <select id="pcoin" value={p.coin} onChange={(e) => setP(onCoinChange(p, coins, e.target.value))}>
               {coins.map((c) => <option key={c.code} value={c.code}>{c.code === "OTHER" ? tr(c.name) : `${c.code} · ${c.name}`}</option>)}
             </select>
           </Field>
           <Field id="purl" label={tr("Pool-Adresse")} help={tr("Hostname oder IP, auch „stratum+tcp://host:port“ geht")} error={err?.field === "url" ? err.text : undefined}>
             <input id="purl" type="text" value={p.url} required placeholder="192.168.1.20" onChange={(e) => setP({ ...p, url: e.target.value })} />
           </Field>
-          <Field id="pport" label={tr("Port")} error={err?.field === "port" ? err.text : undefined}>
-            <input id="pport" type="number" value={p.port} min={1} max={65535} placeholder="9876" onChange={(e) => setP({ ...p, port: e.target.value })} />
+          <Field id="pport" label={tr("Port")} help={coin?.default_port ? tr("Für unseren eigenen Pool ist {port} vorgegeben.", { port: coin.default_port }) : undefined} error={err?.field === "port" ? err.text : undefined}>
+            <input id="pport" type="number" value={p.port} min={1} max={65535} placeholder={coin?.default_port ? String(coin.default_port) : "9876"} onChange={(e) => setP({ ...p, port: e.target.value })} />
           </Field>
-          <Field id="puser" label={tr("Benutzer")} help={tr("Meist „Auszahladresse.Workername“")} error={err?.field === "user" ? err.text : undefined}>
+          <Field id="puser" label={tr("Benutzer")} help={tr("Nur die Auszahladresse reicht: Der Name des Miners wird beim Zuweisen automatisch als „.Workername“ angehängt. Mit „Adresse.Name“ bestimmst du den Worker selbst.")} error={err?.field === "user" ? err.text : undefined}>
             <input id="puser" type="text" value={p.user} required spellCheck={false} onChange={(e) => setP({ ...p, user: e.target.value })} />
           </Field>
           <Field id="ppass" label={tr("Passwort")} help={edit ? tr("Leer lassen = unverändert") : tr("Leer lassen = „x“")}>

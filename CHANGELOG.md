@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+- **Eigene Coins werden erkannt:** Wählst du beim Anlegen eines Pools PPC, XEC, DGB, BCH, BCH2, BTC oder BTCS, trägt ControlMyMiner Name (z. B. „DigiByte Solo Pool“) und Port (9876 bis 9882) selbst ein. Eigene Eingaben bleiben erhalten. Die Pool-Adresse ist vorbelegt mit dem Rechner, auf dem ControlMyMiner läuft. Lass sie unverändert, wenn dein Pool dort läuft, sonst ändere sie.
+- **Neuer Coin Bitcoin Silver (BTCS):** Adressen `B…`, `3…`, `bs1q…` werden geprüft.
+- **Worker automatisch:** Steht im Pool-Benutzer nur die Auszahladresse (ohne „.Name“), hängt ControlMyMiner beim Zuweisen den Namen des jeweiligen Miners als Worker an. Mit „Adresse.Name“ bestimmst du den Worker weiter selbst. Der gespeicherte Pool bleibt unverändert.
+
+Nicht getestet: echte Geräte, Raspberry Pi, Umbrel, 5tratumOS. Die Oberfläche (Frontend) wurde nur im CI getestet, nicht lokal.
+
 ## 0.2.0
 
 Abgeglichen mit den echten Ausgaben der Projekt-Geräte (Bitaxe Gamma 601 mit ESP-Miner v2.15.4-LAN, NerdQAxe++ mit v1.1.2) und dem Quellcode beider Firmwares.
