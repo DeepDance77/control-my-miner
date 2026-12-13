@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2
+
+- **Auszahladresse aus der Pool-App holen:** Beim Anlegen eines Pools für einen eigenen Coin gibt es den Knopf „Auszahladresse aus der Pool-App holen“. ControlMyMiner fragt dafür das Dashboard der Pool-App auf der eingetragenen Pool-Adresse ab (Ports 8780 bis 8785 und 8787) und prüft die Adresse für den Coin. Meldungen, wenn die App nicht antwortet, noch keine Adresse hat oder die Adresse nicht zum Coin passt.
+
+Nicht getestet: Abruf zwischen den echten Apps auf dem Pi (aus dem Container von ControlMyMiner heraus). Getestet ist er nur gegen einen Nachbau der Pool-Schnittstelle.
+
 ## 0.2.1
 
 - **Eigene Coins werden erkannt:** Wählst du beim Anlegen eines Pools PPC, XEC, DGB, BCH, BCH2, BTC oder BTCS, trägt ControlMyMiner Name (z. B. „DigiByte Solo Pool“) und Port (9876 bis 9882) selbst ein. Eigene Eingaben bleiben erhalten. Die Pool-Adresse ist vorbelegt mit dem Rechner, auf dem ControlMyMiner läuft. Lass sie unverändert, wenn dein Pool dort läuft, sonst ändere sie.

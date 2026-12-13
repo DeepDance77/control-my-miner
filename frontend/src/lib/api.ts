@@ -68,6 +68,7 @@ export class ApiClient {
   resetTuning(id: number) { return this.request<WriteResult>("POST", `/api/miners/${id}/tuning/reset`); }
 
   coins() { return this.request<Coin[]>("GET", "/api/coins"); }
+  poolAddress(coin: string, host: string) { return this.request<{ address: string; source: string; name: string }>("GET", `/api/pool-address?coin=${encodeURIComponent(coin)}&host=${encodeURIComponent(host)}`); }
   pools() { return this.request<Pool[]>("GET", "/api/pools"); }
   createPool(p: PoolInput) { return this.request<Pool>("POST", "/api/pools", p); }
   updatePool(id: number, p: PoolInput) { return this.request<Pool>("PUT", `/api/pools/${id}`, p); }

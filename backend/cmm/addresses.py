@@ -27,16 +27,17 @@ class Coin:
     checked: bool = True
     default_port: int | None = None     # Stratum-Port unseres eigenen Solo-Pools (Vorgabe im Formular)
     default_name: str | None = None     # Name der eigenen Solo-Pool-App
+    dashboard_port: int | None = None   # Dashboard der eigenen Pool-App (liefert die Auszahladresse)
 
 
 COINS: dict[str, Coin] = {
-    "BTC": Coin("BTC", "Bitcoin", frozenset({0x00, 0x05}), hrp="bc", default_port=9881, default_name="Bitcoin Solo Pool"),
-    "BCH": Coin("BCH", "Bitcoin Cash", frozenset({0x00, 0x05}), cashaddr="bitcoincash", default_port=9879, default_name="Bitcoin Cash Solo Pool"),
-    "BCH2": Coin("BCH2", "Bitcoin Cash II", checked=False, default_port=9880, default_name="BCH2 Solo Pool"),
-    "BTCS": Coin("BTCS", "Bitcoin Silver", frozenset({0x1A, 0x05}), hrp="bs", default_port=9882, default_name="Bitcoin Silver Solo Pool"),
-    "DGB": Coin("DGB", "DigiByte", frozenset({0x1E, 0x3F, 0x05}), hrp="dgb", default_port=9878, default_name="DigiByte Solo Pool"),
-    "XEC": Coin("XEC", "eCash", cashaddr="ecash", default_port=9877, default_name="eCash Solo Pool"),
-    "PPC": Coin("PPC", "Peercoin", frozenset({0x37, 0x75}), hrp="pc", default_port=9876, default_name="Peercoin Solo Pool"),
+    "BTC": Coin("BTC", "Bitcoin", frozenset({0x00, 0x05}), hrp="bc", default_port=9881, default_name="Bitcoin Solo Pool", dashboard_port=8785),
+    "BCH": Coin("BCH", "Bitcoin Cash", frozenset({0x00, 0x05}), cashaddr="bitcoincash", default_port=9879, default_name="Bitcoin Cash Solo Pool", dashboard_port=8783),
+    "BCH2": Coin("BCH2", "Bitcoin Cash II", checked=False, default_port=9880, default_name="BCH2 Solo Pool", dashboard_port=8784),
+    "BTCS": Coin("BTCS", "Bitcoin Silver", frozenset({0x1A, 0x05}), hrp="bs", default_port=9882, default_name="Bitcoin Silver Solo Pool", dashboard_port=8787),
+    "DGB": Coin("DGB", "DigiByte", frozenset({0x1E, 0x3F, 0x05}), hrp="dgb", default_port=9878, default_name="DigiByte Solo Pool", dashboard_port=8782),
+    "XEC": Coin("XEC", "eCash", cashaddr="ecash", default_port=9877, default_name="eCash Solo Pool", dashboard_port=8781),
+    "PPC": Coin("PPC", "Peercoin", frozenset({0x37, 0x75}), hrp="pc", default_port=9876, default_name="Peercoin Solo Pool", dashboard_port=8780),
     "OTHER": Coin("OTHER", "Anderer Coin", checked=False),
 }
 

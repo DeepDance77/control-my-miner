@@ -26,6 +26,16 @@ function PoolForm({ coins, edit, onDone }: { coins: Coin[]; edit: Pool | null; o
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<{ text: string; field?: string } | null>(null);
   const coin = coins.find((c) => c.code === p.coin);
+  const [fetching, setFetching] = useState(false);
+  const [fetchNote, setFetchNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const fetchAddress = async () => {
+    setFetching(true); setFetchNote(null);
+    try {
+      const r = await api.poolAddress(p.coin, p.url);
+      setP({ ...p, user: r.address });
+      setFetchNote({ tone: "ok", text: tr("Übernommen aus {name} ({source}).", { name: r.name, source: r.source }) });
+    } catch (e) { setFetchNote({ tone: "bad", text: errorText(e) }); } finally { setFetching(false); }
+  };
   const save = async () => {
     setBusy(true); setErr(null);
     const body = { ...p, password: p.password ? p.password : edit ? null : "x" };
@@ -58,6 +68,13 @@ function PoolForm({ coins, edit, onDone }: { coins: Coin[]; edit: Pool | null; o
           <Field id="puser" label={tr("Benutzer")} help={tr("Nur die Auszahladresse reicht: Der Name des Miners wird beim Zuweisen automatisch als „.Workername“ angehängt. Mit „Adresse.Name“ bestimmst du den Worker selbst.")} error={err?.field === "user" ? err.text : undefined}>
             <input id="puser" type="text" value={p.user} required spellCheck={false} onChange={(e) => setP({ ...p, user: e.target.value })} />
           </Field>
+          {coin?.can_fetch_address ? (
+            <div className="row" style={{ alignItems: "center", gridColumn: "1 / -1" }}>
+              <button type="button" className="btn secondary" disabled={fetching || !p.url} onClick={() => void fetchAddress()}>
+                {fetching ? tr("Bitte warten …") : tr("Auszahladresse aus der Pool-App holen")}</button>
+              {fetchNote ? <span className={`tone-${fetchNote.tone}`}>{fetchNote.text}</span> : null}
+            </div>
+          ) : null}
           <Field id="ppass" label={tr("Passwort")} help={edit ? tr("Leer lassen = unverändert") : tr("Leer lassen = „x“")}>
             <input id="ppass" type="text" value={p.password ?? ""} maxLength={64} autoComplete="off" onChange={(e) => setP({ ...p, password: e.target.value })} />
           </Field>

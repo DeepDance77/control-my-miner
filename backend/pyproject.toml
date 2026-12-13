@@ -1,6 +1,6 @@
 [project]
 name = "controlmyminer"
-version = "0.2.1"
+version = "0.2.2"
 description = "ControlMyMiner: Miner-Steuerung fuer Bitaxe und NerdQAxe im Heimnetz"
 requires-python = ">=3.11"
 dependencies = []

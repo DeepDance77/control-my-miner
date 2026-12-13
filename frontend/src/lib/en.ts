@@ -193,6 +193,8 @@ export const EN: Record<string, string> = {
   "Hostname oder IP, auch „stratum+tcp://host:port“ geht": "Host name or IP; “stratum+tcp://host:port” works too",
   "Port": "Port",
   "Benutzer": "User",
+  "Übernommen aus {name} ({source}).": "Taken from {name} ({source}).",
+  "Auszahladresse aus der Pool-App holen": "Get payout address from the pool app",
   "Bei unseren eigenen Coins leer lassen, dann trägt ControlMyMiner den Namen selbst ein.": "For our own coins leave this empty and ControlMyMiner fills in the name itself.",
   "Für unseren eigenen Pool ist {port} vorgegeben.": "Our own pool uses port {port}.",
   "Nur die Auszahladresse reicht: Der Name des Miners wird beim Zuweisen automatisch als „.Workername“ angehängt. Mit „Adresse.Name“ bestimmst du den Worker selbst.": "The payout address alone is enough: when you assign the pool, the miner’s name is appended automatically as “.workername”. Write “address.name” to choose the worker yourself.",

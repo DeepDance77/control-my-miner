@@ -18,7 +18,7 @@ from .axeos import (POOL_FIELDS, RESTORABLE, AxeOSClient, MinerError, coerce, di
 from .store import Store
 
 log = logging.getLogger("cmm")
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 
 # Vorschlaege fuer Schutzgrenzen je ASIC-Typ. ANNAHMEN; pro Miner anpassbar. Laeuft der Miner beim Hinzufuegen schon
 # hoeher, gilt sein Wert als Grenze (sonst koennte man die eigene Einstellung nicht mehr anfassen).
@@ -382,8 +382,32 @@ class Service:
 
     # ------------------------------------------------------------------ Pools
     def coins(self) -> list[dict]:
-        return [{"code": c.code, "name": c.name, "checked": c.checked, "default_port": c.default_port, "default_name": c.default_name}
+        return [{"code": c.code, "name": c.name, "checked": c.checked, "default_port": c.default_port, "default_name": c.default_name,
+                 "can_fetch_address": c.dashboard_port is not None}
                 for c in COINS.values()]
+
+    def pool_address(self, query: dict) -> dict:
+        """Holt die Auszahladresse aus dem Dashboard unserer eigenen Pool-App (GET /api/payout), damit sie nicht abgetippt wird."""
+        coin = COINS.get(str(query.get("coin", "")).upper())
+        if coin is None or coin.dashboard_port is None:
+            raise ApiError(400, "unsupported", "address lookup only works for our own pool apps", {"coin": "unsupported"})
+        try:
+            host = normalize_host(str(query.get("host", "")))
+        except MinerError as exc:
+            raise ApiError(400, "invalid", str(exc), {"url": "host"}) from None
+        host = host.rsplit(":", 1)[0] if re.search(r":\d+$", host) else host
+        try:
+            data = self.client._request(f"{host}:{coin.dashboard_port}", "GET", "/api/payout", timeout=4)
+        except MinerError as exc:
+            raise ApiError(502, "pool_unreachable", f"{coin.default_name} did not answer at {host}:{coin.dashboard_port}: {exc}") from None
+        addr = data.get("address") if isinstance(data, dict) else None
+        if not addr or not isinstance(addr, str):
+            raise ApiError(409, "no_address", f"{coin.default_name} has no payout address yet; enter it there first")
+        try:
+            check_stratum_user(coin.code, addr)
+        except AddressError as exc:
+            raise ApiError(409, "bad_address", f"the address stored in {coin.default_name} does not fit {coin.name}: {exc}") from None
+        return {"address": addr, "source": f"{host}:{coin.dashboard_port}", "name": coin.default_name}
 
     @staticmethod
     def _public_pool(p: dict) -> dict:

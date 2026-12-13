@@ -98,6 +98,40 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(self.nerd.patches[-1]["stratumUser"], f"{BTC}.DeepDance1")
         self.assertEqual(self.svc.store.pool(p["id"])["user"], BTC)                                  # gespeicherter Pool bleibt unveraendert
 
+    def test_pool_address_from_pool_app(self):
+        import http.server, json, threading
+        answer = {"address": DGB}
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = json.dumps(answer).encode() if self.path == "/api/payout" else b"{}"
+                self.send_response(200 if self.path == "/api/payout" else 404)
+                self.end_headers(); self.wfile.write(body)
+            def log_message(self, *a): pass
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        import cmm.addresses as ad
+        old = ad.COINS["DGB"]
+        ad.COINS["DGB"] = ad.Coin(**{**old.__dict__, "dashboard_port": srv.server_address[1]})
+        try:
+            r = self.svc.pool_address({"coin": "dgb", "host": "127.0.0.1"})
+            self.assertEqual((r["address"], r["name"]), (DGB, "DigiByte Solo Pool"))
+            answer["address"] = BTC                                  # falsche Adresse im Pool -> klare Meldung
+            with self.assertRaises(ApiError) as cm:
+                self.svc.pool_address({"coin": "DGB", "host": "127.0.0.1"})
+            self.assertEqual(cm.exception.code, "bad_address")
+            answer["address"] = ""
+            with self.assertRaises(ApiError) as cm:
+                self.svc.pool_address({"coin": "DGB", "host": "127.0.0.1"})
+            self.assertEqual(cm.exception.code, "no_address")
+        finally:
+            ad.COINS["DGB"] = old
+            srv.shutdown()
+        with self.assertRaises(ApiError):
+            self.svc.pool_address({"coin": "OTHER", "host": "127.0.0.1"})
+        with self.assertRaises(ApiError) as cm:
+            self.svc.pool_address({"coin": "PPC", "host": "127.0.0.1"})    # nichts hoert auf 8780
+        self.assertEqual(cm.exception.code, "pool_unreachable")
+
     def test_gamma_rejects_bad_values(self):
         with self.assertRaises(MinerError) as cm:
             AxeOSClient().patch(self.gamma_host, {"pools": [{"id": 0, "stratumURL": "", "stratumUser": "u", "stratumPort": 1}]})

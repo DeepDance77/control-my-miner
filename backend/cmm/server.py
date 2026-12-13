@@ -50,6 +50,7 @@ ROUTES = [
     Route("POST", "/api/miners/{id}/snapshots", "take_snapshot", ("path:id", "body")),
     Route("POST", "/api/miners/{id}/dual-pool", "set_dual_pool", ("path:id", "body")),
     Route("GET", "/api/coins", "coins"),
+    Route("GET", "/api/pool-address", "pool_address", ("query",)),
     Route("GET", "/api/pools", "pools"),
     Route("POST", "/api/pools", "create_pool", ("body",)),
     Route("PUT", "/api/pools/{id}", "update_pool", ("path:id", "body")),
