@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.3
+- **Neuer Coin Fractal Bitcoin (FB):** Name „Fractal Bitcoin Solo Pool“, Stratum-Port 9883 und Dashboard 8788 werden automatisch eingetragen, die Auszahladresse lässt sich aus der Pool-App holen. Fractal-Adressen sehen aus wie Bitcoin-Adressen (`1…`, `3…`, `bc1q…`); die Prüfung kann sie nicht von Bitcoin-Adressen unterscheiden.
+
 ## 0.2.2
 
 - **Auszahladresse aus der Pool-App holen:** Beim Anlegen eines Pools für einen eigenen Coin gibt es den Knopf „Auszahladresse aus der Pool-App holen“. ControlMyMiner fragt dafür das Dashboard der Pool-App auf der eingetragenen Pool-Adresse ab (Ports 8780 bis 8785 und 8787) und prüft die Adresse für den Coin. Meldungen, wenn die App nicht antwortet, noch keine Adresse hat oder die Adresse nicht zum Coin passt.
