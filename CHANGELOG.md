@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.4
+- Auto-Tune: Laufende Läufe zeigen ihre Statistik (Fortschritt, aktuelle Werte, Heatmap, Kurve, Protokoll) jetzt automatisch ganz oben, ohne dass man den Lauf erst anklicken oder scrollen muss.
+
 ## 0.3.3
 - Auto-Tune: **Normalmodus begrenzt die Leistung auf die Werksgrenze der Firmware** (beim NerdQAxe++ 100 W), auch wenn im Miner-Tab mehr gespeichert ist. Nur im Expertenmodus lässt sich die Leistung darüber einstellen („Leistung bis (W)“) oder die schon gespeicherte höhere Grenze nutzen.
 

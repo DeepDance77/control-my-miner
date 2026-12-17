@@ -384,12 +384,14 @@ export function AutoTuneView({ arg }: { arg: string | null }) {
   if (info.error) return <Message tone="bad">{info.error}</Message>;
   if (!info.data) return <Loading />;
   const i = info.data;
+  const active = i.runs.filter((r) => ACTIVE.includes(r.state)).map((r) => r.id);
+  const shown = runId ? [runId, ...active.filter((id) => id !== runId)] : active;          // laufende Läufe zeigen ihre Statistik automatisch ganz oben
   if (!i.accepted) return <Gate info={i} onDone={() => { info.reload(); void reload(); }} />;
   return (
     <>
       <Message tone="warn">{tr("Nutzung auf eigene Gefahr. Auto-Tune ist neu und nur gegen nachgebaute Miner getestet, nicht an echten Geräten. Die Schutzgrenzen sind Annahmen.")}{" "}
         {tr("Zugestimmt am {d} (Version {v}).", { d: dateTime(i.accepted.ts), v: i.accepted.app_version })}</Message>
-      {runId ? <RunDetail id={runId} /> : null}
+      {shown.map((id) => <RunDetail key={id} id={id} />)}
       <StartPanel info={i} miners={miners} onStarted={(ids) => { info.reload(); if (ids[0]) window.location.hash = `#/autotune/${ids[0]}`; }} />
       <RunList info={i} selected={runId} />
       <WatchPanel info={i} miners={miners} />
