@@ -71,7 +71,7 @@ export interface TunePreview {
 }
 export interface TuneStartBody {
   miner_ids: number[]; goal: string; watt_limit?: number | null; preset: string; endurance_minutes: number; ambient_c?: number | null;
-  f_min?: number | null; f_max?: number | null; v_min?: number | null; v_max?: number | null; enable_overclock: boolean; watch_after: boolean;
+  f_min?: number | null; f_max?: number | null; v_min?: number | null; v_max?: number | null; power_min?: number | null; power_max?: number | null; enable_overclock: boolean; watch_after: boolean;
   expert: boolean; expert_phrase?: string; lang: string;
 }
 export interface TuneStartResult { results: Array<{ miner_id: number; name: string; ok: boolean; run_id?: number; problems?: string[] }> }

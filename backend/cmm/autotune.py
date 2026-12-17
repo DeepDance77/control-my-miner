@@ -497,6 +497,9 @@ class Session:
             if self.ref() is None:
                 self.d["score_ref"] = {k: m.get(k) for k in ("hash_ghs", "power_w", "eff_jth")}
             pt.update(status="stable", reason=[], score=score(self.p["goal"], m, self.ref(), self.lim, self.p.get("watt_limit")))
+            pmin = self.p.get("power_min")
+            if pmin and m["power_w"] is not None and m["power_w"] < pmin:
+                pt.update(score=0, reason=[f"power {m['power_w']} W below the wanted minimum {pmin} W"])
         self.log(f"{f} MHz / {v} mV: {pt['status']} – {m['hash_ghs']} GH/s, {m['power_w']} W, {m['temp_max']} °C, ratio {m['ratio']}")
         self.d["points"].append(pt)
         del self.d["points"][:-MAX_POINTS * 3]
@@ -642,6 +645,9 @@ class Session:
                     pt = {"f": c["f"], "v": c["v"], "stage": "endurance", "ts": self.t.clock.time(), **m,
                           "status": "stable" if ok else "unstable", "reason": why,
                           "score": score(self.p["goal"], m, self.ref(), self.lim, self.p.get("watt_limit")) if ok else 0}
+                    if ok and self.p.get("power_min") and m["power_w"] is not None and m["power_w"] < self.p["power_min"]:
+                        pt.update(score=0, reason=["below the wanted minimum power"])
+                        ok = False
                     if ok and self.p["goal"] == "watt" and m["power_w"] and m["power_w"] > self.p["watt_limit"]:
                         pt.update(status="limit", score=0, reason=["watt target exceeded"])
                         ok = False
@@ -1136,7 +1142,12 @@ def validate_params(body: dict, lim_ranges: dict | None = None) -> dict:
     amb = _num(body.get("ambient_c"))
     if amb is not None and not -20 <= amb <= 60:
         raise ValueError("ambient_c must be between -20 and 60")
-    out = {"goal": goal, "preset": preset, "endurance_minutes": minutes, "watt_limit": watt if goal == "watt" else None,
+    pmin, pmax = _num(body.get("power_min")), _num(body.get("power_max"))
+    if pmin is not None and pmin <= 0 or pmax is not None and pmax <= 0:
+        raise ValueError("power_min and power_max must be positive")
+    if pmin is not None and pmax is not None and pmin >= pmax:
+        raise ValueError("power_min must be smaller than power_max")
+    out = {"goal": goal, "preset": preset, "power_min": pmin, "power_max": pmax, "endurance_minutes": minutes, "watt_limit": watt if goal == "watt" else None,
            "ambient_c": amb, "enable_overclock": bool(body.get("enable_overclock")), "watch_after": bool(body.get("watch_after", True)),
            "expert": bool(body.get("expert")), **{k: v for k, v in PRESETS[preset].items()}}
     for k in ("f_min", "f_max", "v_min", "v_max"):

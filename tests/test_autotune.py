@@ -456,6 +456,38 @@ class RunTest(unittest.TestCase):
         self.assertTrue(res["results"][0]["ok"])
         self.assertEqual(sim.oc, 1)
 
+    def test_power_max_above_limit_needs_expert_and_is_saved_like_the_miner_tab(self):
+        self.env = Env(scale=0.01)
+        e, mid = self.env, self.env.ids[0]
+        old = e.svc.limits_of(e.svc.store.miner(mid))["max_power"]
+        pv = e.svc.autotune_preview({"miner_id": mid, "power_max": old + 20})
+        self.assertIn("power_needs_expert", pv["problems"])
+        res = e.start(power_max=old + 20)
+        self.assertEqual(res["results"][0]["problems"], ["power_needs_expert"])
+        self.assertEqual(e.svc.limits_of(e.svc.store.miner(mid))["max_power"], old)           # nichts veraendert
+        e.svc.autotune_ack(ACK)
+        res = e.svc.autotune_start({"miner_ids": [mid], "goal": "balanced", "preset": "quick", "endurance_minutes": 30, "lang": "de",
+                                    "power_max": old + 20, "expert": True, "expert_phrase": "EXPERTENMODUS"})
+        self.assertTrue(res["results"][0]["ok"], res)
+        self.assertEqual(e.svc.limits_of(e.svc.store.miner(mid))["max_power"], old + 20)         # wie im Miner-Tab gespeichert
+        e.svc.autotune.join(None, 60)
+
+    def test_power_min_excludes_low_power_winners(self):
+        self.env = Env(scale=0.01)
+        res = self.env.start(power_min=300.0, power_max=400.0, expert=True, expert_phrase="EXPERTENMODUS")       # unerreichbar hoch: kein Punkt darf Sieger werden
+        self.assertTrue(res["results"][0]["ok"], res)
+        self.env.svc.autotune.join(None, 60)
+        d = self.env.data()
+        self.assertIsNone(d["winner"])
+        self.assertEqual(d["state"], "done_no_gain", d.get("abort"))
+
+    def test_power_params_are_validated(self):
+        self.env = Env(scale=0.01)
+        with self.assertRaises(ValueError):
+            at.validate_params({"power_min": 50, "power_max": 40})
+        with self.assertRaises(ValueError):
+            at.validate_params({"power_max": -1})
+
     def test_over_limit_start_uses_factory_values(self):
         self.env = Env("nerdqaxe", scale=0.01) if False else Env(("nerdqaxe",), scale=0.01, f0=430.0, slope=1.2, temp_per_w=0.2, vr_per_w=0.1)
         sim = self.env.sims["sim0"]

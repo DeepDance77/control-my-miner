@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.2
+- Auto-Tune: Felder **Leistung von/bis (W)**. „bis“ ist die Schutzgrenze für den Lauf; liegt sie über der bisherigen Grenze (z. B. 100 W beim NerdQAxe++), braucht es den Expertenmodus, und der Wert wird wie im Miner-Tab als Schutzgrenze gespeichert (damit Schutzwache und Wächter dieselbe Grenze nutzen). „von“: Einstellungen mit weniger Leistung werden nicht als Ergebnis gewählt. Nicht an echten Geräten getestet.
+
 ## 0.3.1
 - Auto-Tune: Die Felder für Frequenz und Spannung „von … bis“ sind jetzt immer sichtbar (vorher in einem eingeklappten Bereich versteckt).
 

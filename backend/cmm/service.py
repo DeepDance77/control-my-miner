@@ -20,7 +20,7 @@ from . import disclaimer
 from .store import Store
 
 log = logging.getLogger("cmm")
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 
 # Vorschlaege fuer Schutzgrenzen je ASIC-Typ. ANNAHMEN; pro Miner anpassbar. Laeuft der Miner beim Hinzufuegen schon
 # hoeher, gilt sein Wert als Grenze (sonst koennte man die eigene Einstellung nicht mehr anfassen).
@@ -778,7 +778,16 @@ class Service:
             minutes = int(query.get("endurance_minutes") or 30)
         except ValueError:
             minutes = 30
-        return at.preview(m, self.limits_of(m), expert, self._want(query), str(query.get("preset") or "thorough"), minutes)
+        lim = self.limits_of(m)
+        pm = _num(query.get("power_max"))
+        extra = []
+        if pm and pm != lim["max_power"]:
+            if pm > lim["max_power"] and not expert:
+                extra.append("power_needs_expert")
+            lim = {**lim, "max_power": pm}
+        out = at.preview(m, lim, expert, self._want(query), str(query.get("preset") or "thorough"), minutes)
+        out["problems"].extend(extra)
+        return out
 
     def autotune_start(self, body: Any) -> dict:
         b = body if isinstance(body, dict) else {}
@@ -798,6 +807,15 @@ class Service:
         for raw in ids:
             m = self._require(raw)
             lim = self.limits_of(m)
+            pm = params.get("power_max")
+            if pm and pm != lim["max_power"]:
+                if pm > lim["max_power"] and not params["expert"]:
+                    results.append({"miner_id": m["id"], "name": m["name"], "ok": False, "problems": ["power_needs_expert"]})
+                    continue
+                # wie im Miner-Tab: die Grenze wird als eigene Schutzgrenze dauerhaft gespeichert, damit Schutzwache und Waechter dieselbe Grenze nutzen
+                self.update_miner(m["id"], {"limits": {**(m.get("limits") or {}), "max_power": pm}})
+                m = self._require(raw)
+                lim = self.limits_of(m)
             pv = at.preview(m, lim, params["expert"], self._want(params), params["preset"], params["endurance_minutes"])
             if pv["problems"]:
                 results.append({"miner_id": m["id"], "name": m["name"], "ok": False, "problems": pv["problems"]})

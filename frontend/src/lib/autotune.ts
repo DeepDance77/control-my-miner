@@ -10,6 +10,7 @@ export const PROBLEMS: Record<string, string> = {
   empty_range: "Der gewählte Bereich ist leer.",
   overclock_disabled: "Übertakten ist im Miner ausgeschaltet. Bestätige unten, dass Auto-Tune es einschalten darf.",
   watt_limit_above_max_power: "Das Watt-Limit liegt über der Höchstleistung dieses Miners.",
+  power_needs_expert: "Eine Leistungsgrenze über der bisherigen Schutzgrenze braucht den Expertenmodus.",
   busy: "Auf diesem Miner läuft schon Auto-Tune.",
   too_many: "Es laufen schon zu viele Auto-Tune-Läufe gleichzeitig.",
 };

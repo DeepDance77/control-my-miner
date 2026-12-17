@@ -77,7 +77,7 @@ function StartPanel({ info, miners, onStarted }: { info: TuneInfo; miners: Miner
   const [preset, setPreset] = useState("thorough");
   const [minutes, setMinutes] = useState(30);
   const [ambient, setAmbient] = useState("");
-  const [range, setRange] = useState({ f_min: "", f_max: "", v_min: "", v_max: "" });
+  const [range, setRange] = useState({ f_min: "", f_max: "", v_min: "", v_max: "", power_min: "", power_max: "" });
   const [oc, setOc] = useState(false);
   const [watch, setWatch] = useState(true);
   const [expert, setExpert] = useState(false);
@@ -103,7 +103,7 @@ function StartPanel({ info, miners, onStarted }: { info: TuneInfo; miners: Miner
     try {
       const res = await api.autotuneStart({
         miner_ids: sel, goal, watt_limit: goal === "watt" ? Number(watt) : null, preset, endurance_minutes: minutes, ambient_c: num0(ambient),
-        f_min: num0(range.f_min), f_max: num0(range.f_max), v_min: num0(range.v_min), v_max: num0(range.v_max),
+        f_min: num0(range.f_min), f_max: num0(range.f_max), v_min: num0(range.v_min), v_max: num0(range.v_max), power_min: num0(range.power_min), power_max: num0(range.power_max),
         enable_overclock: oc, watch_after: watch, expert, expert_phrase: expert ? expertPhrase : undefined, lang,
       });
       const bad = res.results.filter((r) => !r.ok);
@@ -160,6 +160,12 @@ function StartPanel({ info, miners, onStarted }: { info: TuneInfo; miners: Miner
             </Field>
           ))}
         </div>
+        <Field id="atpmin" label={tr("Leistung von (W)")} help={tr("Einstellungen mit weniger Leistung werden nicht als Ergebnis gewählt.")}>
+          <input id="atpmin" type="number" min={1} value={range.power_min} onChange={(e) => setRange({ ...range, power_min: e.target.value })} />
+        </Field>
+        <Field id="atpmax" label={tr("Leistung bis (W)")} help={pv ? tr("Aktuelle Schutzgrenze: {w} W. Darüber nur im Expertenmodus; der Wert wird dann wie im Miner-Tab als Schutzgrenze gespeichert.", { w: num(pv.limits.max_power, 0) }) : undefined}>
+          <input id="atpmax" type="number" min={1} value={range.power_max} placeholder={pv ? String(pv.limits.max_power) : ""} onChange={(e) => setRange({ ...range, power_max: e.target.value })} />
+        </Field>
         <p className="muted">{tr("Auto-Tune geht nie über die harten Grenzen des Chips hinaus, auch wenn du hier mehr einträgst.")}</p>
       </div>
       <Field id="atwatch" check label={tr("Danach Wächter-Modus einschalten (regelt bei Hitze nach)")}><input id="atwatch" type="checkbox" checked={watch} onChange={(e) => setWatch(e.target.checked)} /></Field>

@@ -436,4 +436,9 @@ export const EN: Record<string, string> = {
   "Bestätige zuerst den Risikohinweis von Auto-Tune.": "Confirm the Auto-Tune risk notice first.",
   "Auf diesem Miner läuft Auto-Tune. Brich es zuerst ab.": "Auto-Tune is running on this miner. Cancel it first.",
   "Leer lassen = voller erlaubter Bereich. Wähle zuerst einen Miner, dann siehst du die erlaubten Werte.": "Leave empty = full allowed range. Select a miner first to see the allowed values.",
+  "Eine Leistungsgrenze über der bisherigen Schutzgrenze braucht den Expertenmodus.": "A power limit above the current protection limit needs expert mode.",
+  "Leistung von (W)": "Power from (W)",
+  "Leistung bis (W)": "Power to (W)",
+  "Einstellungen mit weniger Leistung werden nicht als Ergebnis gewählt.": "Settings with less power are not chosen as the result.",
+  "Aktuelle Schutzgrenze: {w} W. Darüber nur im Expertenmodus; der Wert wird dann wie im Miner-Tab als Schutzgrenze gespeichert.": "Current protection limit: {w} W. Above it only in expert mode; the value is then saved as the protection limit, as in the Miners tab.",
 };
