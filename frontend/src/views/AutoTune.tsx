@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp, useLoad } from "../store.tsx";
 import { getLang, tr } from "../lib/i18n.ts";
 import { dateTime, hashrate, mhz, mv, num, temp, watts } from "../lib/format.ts";
-import { ACTIVE, GOAL_LABELS, RESULTS, PHASES, PROBLEMS, STATES, heatmap, paretoFront, scale, topPoints } from "../lib/autotune.ts";
+import { ACTIVE, CHOICE_LABELS, GOAL_LABELS, RESULTS, PHASES, PROBLEMS, STATES, heatmap, paretoFront, scale, topPoints } from "../lib/autotune.ts";
 import type { DisclaimerText, MinerSummary, TuneInfo, TunePoint, TunePreview, TuneRun } from "../lib/types.ts";
 import { Badge, Cards, Confirm, Field, Loading, Message, Panel, Table, errorText } from "../ui.tsx";
 
@@ -261,6 +261,7 @@ function RunDetail({ id }: { id: number }) {
   const run = useLoad((a) => a.autotuneRun(id), [id], true);
   const [note, setNote] = useState<Note>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pick, setPick] = useState<string | null>(null);
   if (run.error) return <Message tone="bad">{run.error}</Message>;
   const r: TuneRun | null = run.data;
   if (!r) return <Loading />;
@@ -299,6 +300,25 @@ function RunDetail({ id }: { id: number }) {
           { key: "we", label: tr("Effizienz"), value: `${num(w["eff_jth"], 2)} J/TH`, hint: tr("vorher {x}", { x: `${num(base["eff_jth"], 2)} J/TH` }) },
           { key: "wt", label: tr("Temperatur Chip / Regler"), value: `${temp(w["temp_max"])} / ${temp(w["vr_max"])}` },
         ]} />
+      ) : null}
+      {!active && r.choices.length > 1 ? (
+        <>
+          <h3>{tr("Weitere Ergebnisse zur Auswahl")}</h3>
+          <p className="muted">{tr("Der Sieger nach Punkten ist schon übernommen. Du kannst stattdessen eine sparsamere Einstellung wählen. Der Miner fährt dann in kleinen Schritten dorthin und prüft kurz nach; ist sie nicht stabil, kommen die vorherigen Werte zurück. Punkte ohne Dauertest sind nur kurz gemessen.")}</p>
+          <Table head={[{ text: tr("Auswahl") }, { text: "MHz", num: true }, { text: "mV", num: true }, { text: tr("Hashrate"), num: true }, { text: "W", num: true }, { text: "J/TH", num: true }, { text: tr("Chip °C"), num: true }, { text: tr("Geprüft") }, { text: "" }]}
+            rows={r.choices.map((c) => [tr(CHOICE_LABELS[c.key] ?? c.key), c.f, c.v, hashrate(c.hash_ghs), num(c.power_w, 1), num(c.eff_jth, 2), num(c.temp_max, 1),
+              c.tested === "endurance" ? tr("Dauertest") : tr("Kurzmessung"),
+              <button key="b" type="button" className="btn secondary" onClick={() => setPick(c.key)}>{tr("Übernehmen")}</button>])} empty="" />
+        </>
+      ) : null}
+      {pick ? (
+        <Confirm title={tr("Diese Einstellung übernehmen?")} confirmText={tr("Übernehmen")} danger onConfirm={async () => {
+          const key = pick; setPick(null);
+          try { const res = await api.autotuneApply(r.id, key); setNote({ tone: "ok", text: tr("Der Miner fährt jetzt zur gewählten Einstellung.") }); window.location.hash = `#/autotune/${res.run_id}`; await reload(); }
+          catch (e) { setNote({ tone: "bad", text: errorText(e) }); }
+        }} onCancel={() => setPick(null)}>
+          <p>{tr("Der Miner wird in kleinen Schritten auf diese Werte gestellt. Bleibe in der Nähe. Die Schutzgrenzen gelten weiter.")}</p>
+        </Confirm>
       ) : null}
       <h3>{tr("Heatmap")}</h3>
       <Heatmap points={r.points} />
@@ -362,16 +382,39 @@ function WatchPanel({ info, miners }: { info: TuneInfo; miners: MinerSummary[] }
   );
 }
 
-function RunList({ info, selected }: { info: TuneInfo; selected: number | null }) {
+function RunList({ info, selected, onChanged }: { info: TuneInfo; selected: number | null; onChanged: () => void }) {
+  const { api } = useApp();
+  const [del, setDel] = useState<number | "all" | null>(null);
+  const [note, setNote] = useState<Note>(null);
+  const done = info.runs.filter((r) => !ACTIVE.includes(r.state));
+  const go = async () => {
+    const what = del;
+    setDel(null);
+    try {
+      const ids = what === "all" ? done.map((r) => r.id) : [what as number];
+      for (const id of ids) await api.autotuneDelete(id);
+      setNote({ tone: "ok", text: ids.length === 1 ? tr("Lauf gelöscht.") : tr("{n} Läufe gelöscht.", { n: String(ids.length) }) });
+      if (selected != null && ids.includes(selected)) window.location.hash = "#/autotune";
+      onChanged();
+    } catch (e) { setNote({ tone: "bad", text: errorText(e) }); onChanged(); }
+  };
   return (
     <Panel title={tr("Läufe")}>
-      <Table head={[{ text: tr("Lauf") }, { text: tr("Miner") }, { text: tr("Status") }, { text: tr("Fortschritt"), num: true }, { text: tr("Ergebnis") }, { text: tr("Start") }]}
+      {note ? <Message tone={note.tone}>{note.text}</Message> : null}
+      <Table head={[{ text: tr("Lauf") }, { text: tr("Miner") }, { text: tr("Status") }, { text: tr("Fortschritt"), num: true }, { text: tr("Ergebnis") }, { text: tr("Start") }, { text: "" }]}
         rows={info.runs.map((r) => {
           const st = STATES[r.state] ?? { text: r.state, tone: "muted" as const };
           const w = r.winner;
           return [<a key="a" href={`#/autotune/${r.id}`} aria-current={selected === r.id ? "true" : undefined}>#{r.id}</a>, r.miner_name, <Badge key="b" tone={st.tone}>{tr(st.text)}</Badge>,
-            ACTIVE.includes(r.state) ? `${r.progress ?? 0} %` : "–", w ? `${num(w["f"], 0)} MHz / ${num(w["v"], 0)} mV · ${num(w["eff_jth"], 2)} J/TH` : "–", r.started_at ? dateTime(r.started_at) : "–"];
+            ACTIVE.includes(r.state) ? `${r.progress ?? 0} %` : "–", w ? `${num(w["f"], 0)} MHz / ${num(w["v"], 0)} mV · ${num(w["eff_jth"], 2)} J/TH` : "–", r.started_at ? dateTime(r.started_at) : "–",
+            ACTIVE.includes(r.state) ? "" : <button key="d" type="button" className="btn secondary" aria-label={`${tr("Lauf löschen")} #${r.id}`} onClick={() => setDel(r.id)}>{tr("Löschen")}</button>];
         })} empty={tr("Noch kein Lauf.")} />
+      {done.length > 1 ? <div className="row"><button type="button" className="btn secondary" onClick={() => setDel("all")}>{tr("Alle beendeten Läufe löschen")}</button></div> : null}
+      {del != null ? (
+        <Confirm title={del === "all" ? tr("Alle beendeten Läufe löschen?") : tr("Lauf löschen?")} confirmText={tr("Löschen")} onConfirm={go} onCancel={() => setDel(null)}>
+          <p>{tr("Der Miner wird dabei nicht verändert.")}</p>
+        </Confirm>
+      ) : null}
     </Panel>
   );
 }
@@ -393,7 +436,7 @@ export function AutoTuneView({ arg }: { arg: string | null }) {
         {tr("Zugestimmt am {d} (Version {v}).", { d: dateTime(i.accepted.ts), v: i.accepted.app_version })}</Message>
       {shown.map((id) => <RunDetail key={id} id={id} />)}
       <StartPanel info={i} miners={miners} onStarted={(ids) => { info.reload(); if (ids[0]) window.location.hash = `#/autotune/${ids[0]}`; }} />
-      <RunList info={i} selected={runId} />
+      <RunList info={i} selected={runId} onChanged={() => info.reload()} />
       <WatchPanel info={i} miners={miners} />
       <Panel title={tr("Hilfe")}><RescueBox />
         <details><summary>{tr("So arbeitet Auto-Tune")}</summary>

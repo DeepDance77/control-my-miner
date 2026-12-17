@@ -70,6 +70,7 @@ ROUTES = [
     Route("POST", "/api/autotune/start", "autotune_start", ("body",)),
     Route("GET", "/api/autotune/runs/{id}", "autotune_run", ("path:id",)),
     Route("POST", "/api/autotune/runs/{id}/cancel", "autotune_cancel", ("path:id",)),
+    Route("POST", "/api/autotune/runs/{id}/apply", "autotune_apply", ("path:id", "body")),
     Route("DELETE", "/api/autotune/runs/{id}", "autotune_delete", ("path:id",)),
     Route("PUT", "/api/miners/{id}/autotune-watch", "autotune_watch", ("path:id", "body")),
     Route("GET", "/api/settings", "get_settings"),

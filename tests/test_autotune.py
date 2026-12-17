@@ -266,6 +266,46 @@ class RunTest(unittest.TestCase):
         self.env.svc.reset_tuning(self.env.ids[0])
         self.assertEqual((sim.f, sim.v), start)
 
+    def test_choices_low_and_mid_and_apply(self):
+        self.env = Env(ambient=28.0)
+        sim = self.env.sims["sim0"]
+        self.env.run()
+        d = self.env.data()
+        self.assertEqual(d["state"], "done")
+        run = self.env.svc.autotune_run(d["id"])
+        ch = {c["key"]: c for c in run["choices"]}
+        self.assertIn("winner", ch)
+        self.assertEqual((ch["winner"]["f"], ch["winner"]["v"]), (d["winner"]["f"], d["winner"]["v"]))
+        self.assertIn("low", ch)
+        self.assertIn("mid", ch)
+        self.assertLess(ch["low"]["power_w"], ch["mid"]["power_w"])
+        self.assertEqual(len({(c["f"], c["v"]) for c in ch.values()}), len(ch))            # keine Doppelten
+        self.assertEqual(ch["low"]["tested"] in ("short", "endurance"), True)
+        # uebernehmen
+        with self.assertRaises(ApiError):
+            self.env.svc.autotune_apply(d["id"], {"choice": "nope"})
+        res = self.env.svc.autotune_apply(d["id"], {"choice": "low"})
+        self.env.svc.autotune.join(None, 60)
+        r2 = self.env.svc.autotune_run(res["run_id"])
+        self.assertEqual(r2["state"], "done", r2.get("abort") or r2["log"][-4:])
+        self.assertEqual((sim.f, sim.v), (ch["low"]["f"], ch["low"]["v"]))
+        self.assertEqual(r2["choices"], [])
+        self.assertEqual(self.env.svc.store.watch(self.env.ids[0])["f_ceiling"], ch["low"]["f"])
+
+    def test_choices_pure(self):
+        self.env = Env(scale=0.01)
+        def P(f, v, h, w, stage="coarse"):
+            return {"f": f, "v": v, "hash_ghs": h, "power_w": w, "eff_jth": w / (h / 1000), "status": "stable", "score": h / w, "stage": stage}
+        d = {"params": {}, "winner": {"f": 600, "v": 1200, "hash_ghs": 1500, "power_w": 20, "score": 1.1},
+             "points": [P(500, 1100, 1000, 10), P(510, 1100, 1100, 11), P(550, 1150, 1300, 15), P(560, 1150, 1350, 16),
+                        P(600, 1200, 1500, 20, "endurance"), P(620, 1250, 1600, 25)]}
+        ch = {c["key"]: c for c in at.choices(d)}
+        self.assertEqual((ch["low"]["f"], ch["low"]["hash_ghs"]), (550, 1300))
+        self.assertEqual((ch["mid"]["f"], ch["mid"]["hash_ghs"]), (560, 1350))
+        self.assertEqual(ch["winner"]["tested"], "endurance")
+        self.assertEqual(at.choices({"params": {"apply_of": 3}, "points": d["points"], "winner": None}), [])
+        self.assertEqual([c["key"] for c in at.choices({"params": {}, "winner": None, "points": d["points"][:2]})], [])
+
     def test_settle_time_is_discarded(self):
         self.env = Env(settle=60.0)
         self.env.run()

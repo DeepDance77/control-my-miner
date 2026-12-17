@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.5
+- Auto-Tune: **Läufe einzeln löschen** direkt in der Lauf-Liste („Löschen“ je Zeile) und „Alle beendeten Läufe löschen“.
+- Auto-Tune: **Weitere Ergebnisse zur Auswahl.** Zusätzlich zum Sieger nach Punkten (wird wie bisher übernommen) zeigt ein beendeter Lauf die beste Hashrate im unteren Leistungsdrittel („wenig Watt“) und im mittleren Drittel („mittlere Wattzahl“). „Übernehmen“ fährt den Miner in kleinen Schritten dorthin, misst kurz nach und stellt sonst die vorherigen Werte wieder her. Punkte ohne Dauertest sind nur kurz gemessen und so gekennzeichnet. Nur gegen den simulierten Miner getestet.
+
 ## 0.3.4
 - Auto-Tune: Laufende Läufe zeigen ihre Statistik (Fortschritt, aktuelle Werte, Heatmap, Kurve, Protokoll) jetzt automatisch ganz oben, ohne dass man den Lauf erst anklicken oder scrollen muss.
 

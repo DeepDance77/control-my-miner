@@ -50,6 +50,10 @@ Die eigenen Originalwerte darfst du immer zurückbekommen, auch wenn sie über d
 - Während eines Laufs sind Takt-Änderung, Neustart, Setup, Pool-Zuweisung und Löschen des Miners gesperrt (Antwort 409).
 - Höchstens 8 Läufe gleichzeitig.
 
+## Weitere Ergebnisse zur Auswahl
+
+Neben dem Sieger nach Punkten zeigt jeder beendete Lauf bis zu zwei weitere stabile Einstellungen: die mit der **besten Hashrate im unteren Drittel der gemessenen Leistung** („wenig Watt“) und die mit der **besten Hashrate im mittleren Drittel** („mittlere Wattzahl“). Aus der Auswahl kommt nur, was stabil gemessen wurde; Punkte aus dem Dauertest sind als „Dauertest“, alle anderen als „Kurzmessung“ gekennzeichnet. „Übernehmen“ startet einen kurzen eigenen Lauf: kleine Schritte, Schutzgrenzen wie sonst, danach eine Minute Messung. Ist der Punkt jetzt nicht stabil, kommen die vorherigen Werte zurück. Der Wächter wird auf die neue Frequenz gesetzt.
+
 ## Wächter
 
 Prüft alle 30 s die Werte der normalen Abfrage. Zu warm, zu stark oder zu langsam: Frequenz −5 MHz (−10 MHz bei Grenzüberschreitung). Nach 30 Minuten kühl und mindestens 15 Minuten seit der letzten Änderung: +5 MHz, nie über die getestete Frequenz des Ergebnisses, nie auf eine Stufe, die in den letzten 6 Stunden zu warm war. Ändert jemand die Frequenz von Hand, schaltet er sich aus.

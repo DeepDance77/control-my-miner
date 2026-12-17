@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EN } from "../src/lib/en.ts";
-import { ACTIVE, GOAL_LABELS, PHASES, PROBLEMS, RESULTS, STATES, effColor, heatmap, paretoFront, scale, topPoints } from "../src/lib/autotune.ts";
+import { ACTIVE, CHOICE_LABELS, GOAL_LABELS, PHASES, PROBLEMS, RESULTS, STATES, effColor, heatmap, paretoFront, scale, topPoints } from "../src/lib/autotune.ts";
 import { parseHash } from "../src/App.tsx";
 import type { TunePoint } from "../src/lib/types.ts";
 
@@ -10,7 +10,7 @@ const P = (f: number, v: number, hash: number, power: number, over: Partial<Tune
 });
 
 test("every Auto-Tune text from the lookup tables has an English translation", () => {
-  const all = [...Object.values(PROBLEMS), ...Object.values(PHASES), ...Object.values(GOAL_LABELS), ...Object.values(RESULTS), ...Object.values(STATES).map((s) => s.text)];
+  const all = [...Object.values(PROBLEMS), ...Object.values(PHASES), ...Object.values(GOAL_LABELS), ...Object.values(RESULTS), ...Object.values(CHOICE_LABELS), ...Object.values(STATES).map((s) => s.text)];
   assert.deepEqual(all.filter((t) => !(t in EN)), []);
 });
 

@@ -77,5 +77,11 @@ export function topPoints(points: TunePoint[], n = 12): TunePoint[] {
 
 export const RESULTS: Record<string, string> = {
   "applied the best tested setting": "Die beste getestete Einstellung wurde übernommen.",
+  "applied the chosen setting": "Die gewählte Einstellung wurde übernommen.",
+  "the chosen setting was not stable; the previous values were restored": "Die gewählte Einstellung war jetzt nicht stabil. Die vorherigen Werte wurden zurückgeschrieben.",
   "no better setting found; the starting values stay": "Nichts Besseres gefunden. Die Startwerte bleiben.",
+};
+
+export const CHOICE_LABELS: Record<string, string> = {
+  winner: "Sieger nach Punkten (vom Lauf übernommen)", low: "Beste Hashrate bei wenig Watt", mid: "Beste Hashrate bei mittlerer Wattzahl",
 };

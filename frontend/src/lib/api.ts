@@ -92,6 +92,7 @@ export class ApiClient {
   autotuneStart(b: TuneStartBody) { return this.request<TuneStartResult>("POST", "/api/autotune/start", b, undefined, 60000); }
   autotuneRun(id: number) { return this.request<TuneRun>("GET", `/api/autotune/runs/${id}`); }
   autotuneCancel(id: number) { return this.request<{ ok: boolean }>("POST", `/api/autotune/runs/${id}/cancel`); }
+  autotuneApply(id: number, choice: string) { return this.request<{ run_id: number }>("POST", `/api/autotune/runs/${id}/apply`, { choice }, undefined, 60000); }
   autotuneDelete(id: number) { return this.request<{ ok: boolean }>("DELETE", `/api/autotune/runs/${id}`); }
   autotuneWatch(minerId: number, enabled: boolean) { return this.request<{ watch: WatchState | null }>("PUT", `/api/miners/${minerId}/autotune-watch`, { enabled }); }
 

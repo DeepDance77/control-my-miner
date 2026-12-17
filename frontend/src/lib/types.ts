@@ -54,8 +54,9 @@ export interface TuneBrief {
   abort: { code: string; message: string } | null; baseline: Record<string, number | null> | null;
   current: { f: number | null; v: number | null; temp: number | null; vr: number | null; power: number | null; hash: number | null; ratio: number | null; ts: number } | null; points: number;
 }
+export interface TuneChoice { key: "winner" | "low" | "mid"; f: number; v: number; hash_ghs: number; power_w: number; eff_jth: number | null; temp_max: number | null; vr_max: number | null; ratio: number | null; score: number | null; tested: "endurance" | "short" }
 export interface TuneRun extends Omit<TuneBrief, "points" | "progress"> {
-  progress_pct: number | null; params: Record<string, unknown>; limits: Limits; ranges: { f_min: number; f_max: number; v_min: number; v_max: number; hard: { f_min: number; f_max: number; v_min: number; v_max: number } };
+  progress_pct: number | null; choices: TuneChoice[]; params: Record<string, unknown>; limits: Limits; ranges: { f_min: number; f_max: number; v_min: number; v_max: number; hard: { f_min: number; f_max: number; v_min: number; v_max: number } };
   original: Record<string, number | null>; reference: { f: number; v: number; original_in_use: boolean } | null; points: TunePoint[]; candidates: TuneCandidate[];
   log: Array<{ ts: number; level: string; msg: string }>; ambient_c: number | null; version: string; firmware: { asic: string | null; board: string | null; version: string | null };
 }

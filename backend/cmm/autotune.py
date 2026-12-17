@@ -299,6 +299,47 @@ def neighbours(p: dict, rng: dict, tested: set[tuple[int, int]], df: int = FINE_
     return sorted(out, key=lambda t: (t[1], t[0]))
 
 
+CHOICE_KEYS = ("f", "v", "hash_ghs", "power_w", "eff_jth", "temp_max", "vr_max", "ratio", "score")
+
+
+def choices(d: dict) -> list[dict]:
+    """Ergebnisse zur Auswahl: "winner" (beste Punktzahl, wird automatisch uebernommen), "low" (beste Hashrate im unteren Drittel
+    der gemessenen Leistung = wenig Watt) und "mid" (beste Hashrate im mittleren Drittel). Nur stabile Punkte; Punkte aus dem
+    Dauertest gelten als geprueft, alle anderen nur als Kurzmessung."""
+    if (d.get("params") or {}).get("apply_of"):
+        return []
+    pool: dict[tuple[int, int], dict] = {}
+    for p in d.get("points") or []:
+        if p.get("stage") in ("baseline", "apply") or p.get("status") != "stable" or not p.get("hash_ghs") or p.get("power_w") is None or (p.get("score") or 0) <= 0:
+            continue
+        key = (p["f"], p["v"])
+        if key not in pool or p.get("stage") == "endurance" or pool[key].get("stage") != "endurance":
+            pool[key] = p
+    out: list[dict] = []
+    win = d.get("winner")
+    taken: set[tuple[int, int]] = set()
+    if win and win.get("f") is not None:
+        wp = pool.get((int(win["f"]), int(win["v"])))
+        out.append({"key": "winner", **{k: win.get(k) for k in CHOICE_KEYS}, "tested": "endurance" if wp is None or wp.get("stage") == "endurance" else "short"})
+        taken.add((int(win["f"]), int(win["v"])))
+    pts = list(pool.values())
+    if len(pts) >= 3:
+        lo = min(p["power_w"] for p in pts)
+        hi = max(p["power_w"] for p in pts)
+        if hi - lo >= 0.03 * hi:
+            third = (hi - lo) / 3
+            bands = {"low": [p for p in pts if p["power_w"] <= lo + third],
+                     "mid": [p for p in pts if lo + third < p["power_w"] <= lo + 2 * third]}
+            for key in ("low", "mid"):
+                for p in sorted(bands[key], key=lambda q: (-q["hash_ghs"], q["power_w"])):
+                    if (p["f"], p["v"]) in taken:
+                        continue
+                    taken.add((p["f"], p["v"]))
+                    out.append({"key": key, **{k: p.get(k) for k in CHOICE_KEYS}, "tested": "endurance" if p.get("stage") == "endurance" else "short"})
+                    break
+    return out
+
+
 def snapshot(d: dict) -> dict:
     """Kopie eines Laufs, waehrend der Thread weiterschreibt."""
     for _ in range(5):
@@ -673,6 +714,9 @@ class Session:
         d["started_at"] = self.t.clock.time()
         try:
             self.preflight()
+            if self.p.get("apply_of"):
+                self.apply_choice()
+                return
             self.phase("baseline", "")
             ref = self.reference
             pt = self.point(ref[0], ref[1], "baseline", self.p["settle"], self.p["window"])
@@ -706,6 +750,30 @@ class Session:
             d["finished_at"] = self.t.clock.time()
             self.save()
             self.t.finished(self)
+
+    def apply_choice(self) -> None:
+        """Faehrt zu einem ausgewaehlten Ergebnis eines frueheren Laufs, misst kurz nach und stellt sonst die vorherigen Werte wieder her."""
+        d = self.d
+        f, v = int(self.p["apply_f"]), int(self.p["apply_v"])
+        self.phase("apply", f"{f} MHz / {v} mV")
+        pt = self.point(f, v, "apply", self.p["settle"], self.p["window"])
+        if pt["status"] == "stable":
+            d["winner"] = {k: pt.get(k) for k in CHOICE_KEYS}
+            d["state"] = "done"
+            d["result"] = {"message": "applied the chosen setting", "gain": None}
+            self.log(f"chosen setting applied: {f} MHz / {v} mV")
+            self.t.store.log(self.t.miner(self.mid), "autotune_done", True, {"winner": d["winner"], "choice": self.p.get("choice"), "original": self.orig})
+            if self.p.get("watch_after"):
+                self.t.watch_enable(self.mid, f, v, d["id"])
+        else:
+            self.phase("restore", "")
+            self.goto(*self.restore_target(), lower_ok=True)
+            d["state"] = "done_no_gain"
+            d["result"] = {"message": "the chosen setting was not stable; the previous values were restored", "gain": None}
+            self.log(f"{f} MHz / {v} mV was not stable now ({'; '.join(pt.get('reason') or [])}); previous values restored", "warn")
+            self.t.store.log(self.t.miner(self.mid), "autotune_done", True, {"winner": None, "choice": self.p.get("choice"), "original": self.orig})
+            self.t.drop_backup_if_equal(self.mid, self.orig)
+        d["phase"], d["phase_detail"] = "finished", ""
 
     def preflight(self) -> None:
         d = self.d

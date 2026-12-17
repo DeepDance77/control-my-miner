@@ -20,7 +20,7 @@ from . import disclaimer
 from .store import Store
 
 log = logging.getLogger("cmm")
-VERSION = "0.3.4"
+VERSION = "0.3.5"
 
 # Vorschlaege fuer Schutzgrenzen je ASIC-Typ. ANNAHMEN; pro Miner anpassbar. Laeuft der Miner beim Hinzufuegen schon
 # hoeher, gilt sein Wert als Grenze (sonst koennte man die eigene Einstellung nicht mehr anfassen).
@@ -842,7 +842,33 @@ class Service:
 
     def autotune_run(self, rid: Any) -> dict:
         r = self._get_run(rid)
-        return {**r, "progress_pct": at_progress(r)}
+        return {**r, "progress_pct": at_progress(r), "choices": at.choices(r)}
+
+    def autotune_apply(self, rid: Any, body: Any) -> dict:
+        """Ein anderes Ergebnis eines beendeten Laufs uebernehmen (zur Auswahl: Punkte-Sieger, sparsam, mittel)."""
+        b = body if isinstance(body, dict) else {}
+        ack = self._require_ack()
+        r = self._get_run(rid)
+        if r["state"] in at.ACTIVE_STATES:
+            raise ApiError(409, "running", "this run is still active")
+        key = str(b.get("choice") or "")
+        pick = next((c for c in at.choices(r) if c["key"] == key), None)
+        if pick is None:
+            raise ApiError(400, "invalid", "unknown choice for this run")
+        m = self._require(r["miner_id"])
+        self._idle(m)
+        expert = bool((r.get("params") or {}).get("expert"))
+        lim, _save, problem = self._run_power_limit(m, None, expert)
+        if problem:
+            raise ApiError(400, "invalid", problem)
+        params = {**r["params"], "apply_of": r["id"], "choice": key, "apply_f": int(pick["f"]), "apply_v": int(pick["v"]),
+                  "settle": min(float(r["params"].get("settle", 90)), 90.0), "window": 60.0,
+                  "watch_after": bool(b.get("watch", True))}
+        try:
+            run = self.autotune.start(m, params, lim, r["ranges"], VERSION, ack)
+        except RuntimeError as exc:
+            raise ApiError(409, str(exc), "cannot start: " + str(exc)) from None
+        return {"run_id": run["id"]}
 
     def _get_run(self, rid: Any) -> dict:
         rid = _int(rid, "id", 1, 2**31)
