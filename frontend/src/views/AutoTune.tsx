@@ -163,7 +163,7 @@ function StartPanel({ info, miners, onStarted }: { info: TuneInfo; miners: Miner
         <Field id="atpmin" label={tr("Leistung von (W)")} help={tr("Einstellungen mit weniger Leistung werden nicht als Ergebnis gewählt.")}>
           <input id="atpmin" type="number" min={1} value={range.power_min} onChange={(e) => setRange({ ...range, power_min: e.target.value })} />
         </Field>
-        <Field id="atpmax" label={tr("Leistung bis (W)")} help={pv ? tr("Aktuelle Schutzgrenze: {w} W. Nur darüber nötig: Expertenmodus; der Wert wird dann wie im Miner-Tab als Schutzgrenze gespeichert.", { w: num(pv.limits.max_power, 0) }) : undefined}>
+        <Field id="atpmax" label={tr("Leistung bis (W)")} help={pv ? tr("Im Normalmodus höchstens {w} W (Werksgrenze). Höher nur mit Expertenmodus; der Wert wird dann wie im Miner-Tab als Schutzgrenze gespeichert.", { w: num(pv.limits.max_power, 0) }) : undefined}>
           <input id="atpmax" type="number" min={1} value={range.power_max} placeholder={pv ? String(pv.limits.max_power) : ""} onChange={(e) => setRange({ ...range, power_max: e.target.value })} />
         </Field>
         <p className="muted">{tr("Auto-Tune geht nie über die harten Grenzen des Chips hinaus, auch wenn du hier mehr einträgst.")}</p>

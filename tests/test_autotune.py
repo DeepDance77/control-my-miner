@@ -474,6 +474,26 @@ class RunTest(unittest.TestCase):
         self.assertEqual(e.svc.limits_of(e.svc.store.miner(mid))["max_power"], old + 20)         # wie im Miner-Tab gespeichert
         e.svc.autotune.join(None, 60)
 
+    def test_normal_mode_caps_power_at_factory_limit_even_with_higher_saved_limit(self):
+        self.env = Env(scale=0.01)
+        e, mid = self.env, self.env.ids[0]
+        m = e.svc.store.miner(mid)
+        factory = e.svc.limits_of(m)["max_power"]
+        e.svc.update_miner(mid, {"limits": {"max_power": factory + 80}})          # wie im Miner-Tab gespeichert
+        m = e.svc.store.miner(mid)
+        lim, save, problem = e.svc._run_power_limit(m, None, False)
+        self.assertEqual((lim["max_power"], save, problem), (factory, False, None))                 # Normalmodus: Werksgrenze
+        lim, save, problem = e.svc._run_power_limit(m, None, True)
+        self.assertEqual((lim["max_power"], save, problem), (factory + 80, False, None))            # Expertenmodus: gespeicherte Grenze
+        lim, save, problem = e.svc._run_power_limit(m, factory + 30, False)
+        self.assertEqual(problem, "power_needs_expert")
+        lim, save, problem = e.svc._run_power_limit(m, factory + 30, True)
+        self.assertEqual((lim["max_power"], save, problem), (factory + 30, True, None))
+        lim, save, problem = e.svc._run_power_limit(m, factory - 5, False)
+        self.assertEqual((lim["max_power"], save, problem), (factory - 5, False, None))             # niedriger: nur fuer diesen Lauf
+        pv = e.svc.autotune_preview({"miner_id": mid})
+        self.assertEqual(pv["limits"]["max_power"], factory)
+
     def test_power_min_excludes_low_power_winners(self):
         self.env = Env(scale=0.01)
         res = self.env.start(power_min=300.0, power_max=400.0, expert=True, expert_phrase="EXPERTENMODUS")       # unerreichbar hoch: kein Punkt darf Sieger werden

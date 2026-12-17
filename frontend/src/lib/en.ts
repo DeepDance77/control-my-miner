@@ -440,5 +440,5 @@ export const EN: Record<string, string> = {
   "Leistung von (W)": "Power from (W)",
   "Leistung bis (W)": "Power to (W)",
   "Einstellungen mit weniger Leistung werden nicht als Ergebnis gewählt.": "Settings with less power are not chosen as the result.",
-  "Aktuelle Schutzgrenze: {w} W. Nur darüber nötig: Expertenmodus; der Wert wird dann wie im Miner-Tab als Schutzgrenze gespeichert.": "Current protection limit: {w} W. Only above it expert mode is needed; the value is then saved as the protection limit, as in the Miners tab.",
+  "Im Normalmodus höchstens {w} W (Werksgrenze). Höher nur mit Expertenmodus; der Wert wird dann wie im Miner-Tab als Schutzgrenze gespeichert.": "In normal mode at most {w} W (factory limit). Higher only with expert mode; the value is then saved as the protection limit, as in the Miners tab.",
 };

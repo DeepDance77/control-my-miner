@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.3.3
-- Auto-Tune: Der Expertenmodus ist für die Leistungsgrenze nur noch nötig, wenn sie über der Werksgrenze der Firmware (z. B. 100 W) und über einer schon gespeicherten eigenen Grenze liegt.
+- Auto-Tune: **Normalmodus begrenzt die Leistung auf die Werksgrenze der Firmware** (beim NerdQAxe++ 100 W), auch wenn im Miner-Tab mehr gespeichert ist. Nur im Expertenmodus lässt sich die Leistung darüber einstellen („Leistung bis (W)“) oder die schon gespeicherte höhere Grenze nutzen.
 
 ## 0.3.2
 - Auto-Tune: Felder **Leistung von/bis (W)**. „bis“ ist die Schutzgrenze für den Lauf; liegt sie über der bisherigen Grenze (z. B. 100 W beim NerdQAxe++), braucht es den Expertenmodus, und der Wert wird wie im Miner-Tab als Schutzgrenze gespeichert (damit Schutzwache und Wächter dieselbe Grenze nutzen). „von“: Einstellungen mit weniger Leistung werden nicht als Ergebnis gewählt. Nicht an echten Geräten getestet.

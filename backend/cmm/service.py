@@ -771,9 +771,18 @@ class Service:
     def _want(self, src: dict) -> dict:
         return {k: src.get(k) for k in ("f_min", "f_max", "v_min", "v_max") if src.get(k) not in (None, "")}
 
-    def _power_free(self, m: dict, lim: dict) -> float:
-        """Bis hierher braucht eine Leistungsgrenze keinen Expertenmodus: Werksgrenze der Firmware (z. B. 100 W) oder eine schon gespeicherte eigene Grenze."""
-        return max(default_limits(m.get("info"), m.get("baseline"))["max_power"], lim["max_power"])
+    def _run_power_limit(self, m: dict, want: Any, expert: bool) -> tuple[dict, bool, str | None]:
+        """Leistungsgrenze fuer einen Lauf: (Grenzen, muss_gespeichert_werden, Problem).
+        Normalmodus: hoechstens die Werksgrenze der Firmware (z. B. 100 W), auch wenn im Miner-Tab mehr gespeichert ist.
+        Nur im Expertenmodus darf die Grenze darueber liegen (eingegeben oder die schon gespeicherte eigene Grenze)."""
+        lim = self.limits_of(m)
+        factory = default_limits(m.get("info"), m.get("baseline"))["max_power"]
+        pm = _num(want)
+        if pm is not None and pm > factory and not expert:
+            return lim, False, "power_needs_expert"
+        if pm is None:
+            return ({**lim, "max_power": min(lim["max_power"], factory)} if not expert else lim), False, None
+        return {**lim, "max_power": pm}, pm > factory and pm != lim["max_power"], None
 
     def autotune_preview(self, query: dict) -> dict:
         m = self._require(query.get("miner_id"))
@@ -782,15 +791,10 @@ class Service:
             minutes = int(query.get("endurance_minutes") or 30)
         except ValueError:
             minutes = 30
-        lim = self.limits_of(m)
-        pm = _num(query.get("power_max"))
-        extra = []
-        if pm and pm != lim["max_power"]:
-            if pm > self._power_free(m, lim) and not expert:
-                extra.append("power_needs_expert")
-            lim = {**lim, "max_power": pm}
+        lim, _save, problem = self._run_power_limit(m, query.get("power_max"), expert)
         out = at.preview(m, lim, expert, self._want(query), str(query.get("preset") or "thorough"), minutes)
-        out["problems"].extend(extra)
+        if problem:
+            out["problems"].append(problem)
         return out
 
     def autotune_start(self, body: Any) -> dict:
@@ -810,16 +814,14 @@ class Service:
         results = []
         for raw in ids:
             m = self._require(raw)
-            lim = self.limits_of(m)
-            pm = params.get("power_max")
-            if pm and pm != lim["max_power"]:
-                if pm > self._power_free(m, lim) and not params["expert"]:
-                    results.append({"miner_id": m["id"], "name": m["name"], "ok": False, "problems": ["power_needs_expert"]})
-                    continue
-                # wie im Miner-Tab: die Grenze wird als eigene Schutzgrenze dauerhaft gespeichert, damit Schutzwache und Waechter dieselbe Grenze nutzen
-                self.update_miner(m["id"], {"limits": {**(m.get("limits") or {}), "max_power": pm}})
+            lim, save, problem = self._run_power_limit(m, params.get("power_max"), params["expert"])
+            if problem:
+                results.append({"miner_id": m["id"], "name": m["name"], "ok": False, "problems": [problem]})
+                continue
+            if save:
+                # wie im Miner-Tab: die hoehere Grenze wird dauerhaft als eigene Schutzgrenze gespeichert, damit Schutzwache und Waechter dieselbe nutzen
+                self.update_miner(m["id"], {"limits": {**(m.get("limits") or {}), "max_power": params["power_max"]}})
                 m = self._require(raw)
-                lim = self.limits_of(m)
             pv = at.preview(m, lim, params["expert"], self._want(params), params["preset"], params["endurance_minutes"])
             if pv["problems"]:
                 results.append({"miner_id": m["id"], "name": m["name"], "ok": False, "problems": pv["problems"]})
