@@ -2,7 +2,7 @@
 import { tr } from "./i18n.ts";
 import type {
   ApiErrorBody, AssignResult, Change, Coin, CompareResult, MinerDetail, MinerSummary, Overview, Pool, PoolInput, ScanResult, Settings,
-  Snapshot, WriteResult,
+  Snapshot, TuneInfo, TunePreview, TuneRun, TuneStartBody, TuneStartResult, WatchState, WriteResult,
 } from "./types.ts";
 
 export class ApiRequestError extends Error {
@@ -86,6 +86,15 @@ export class ApiClient {
 
   suggestNetwork() { return this.request<{ cidr: string; guessed: boolean }>("GET", "/api/scan/suggest"); }
   scan(cidr: string) { return this.request<ScanResult>("POST", "/api/scan", { cidr }, undefined, 120000); }
+  autotuneInfo() { return this.request<TuneInfo>("GET", "/api/autotune"); }
+  autotuneAck(phrase: string, lang: string) { return this.request<{ accepted: unknown }>("POST", "/api/autotune/ack", { checkbox: true, phrase, lang }); }
+  autotunePreview(q: Record<string, string | number | undefined | null>) { return this.request<TunePreview>("GET", "/api/autotune/preview", undefined, q); }
+  autotuneStart(b: TuneStartBody) { return this.request<TuneStartResult>("POST", "/api/autotune/start", b, undefined, 60000); }
+  autotuneRun(id: number) { return this.request<TuneRun>("GET", `/api/autotune/runs/${id}`); }
+  autotuneCancel(id: number) { return this.request<{ ok: boolean }>("POST", `/api/autotune/runs/${id}/cancel`); }
+  autotuneDelete(id: number) { return this.request<{ ok: boolean }>("DELETE", `/api/autotune/runs/${id}`); }
+  autotuneWatch(minerId: number, enabled: boolean) { return this.request<{ watch: WatchState | null }>("PUT", `/api/miners/${minerId}/autotune-watch`, { enabled }); }
+
   settings() { return this.request<Settings>("GET", "/api/settings"); }
   updateSettings(s: Partial<Settings>) { return this.request<Settings>("PUT", "/api/settings", s); }
 }

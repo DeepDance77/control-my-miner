@@ -8,7 +8,9 @@ import { Badge, Field, Loading, Message, Panel, Table } from "../ui.tsx";
 export const ACTIONS: Record<string, string> = {
   added: "Miner hinzugefügt", edited: "Miner bearbeitet", removed: "Miner entfernt", restart: "Neustart", pools: "Pools zugewiesen",
   tuning: "Takt und Spannung", tuning_reset: "Originalwerte zurück", guard_reset: "Schutzgrenze: zurückgesetzt", snapshot: "Setup gesichert",
-  restore: "Setup wiederhergestellt", dual_pool: "Dual-Pool", pool_created: "Pool angelegt", pool_edited: "Pool bearbeitet", pool_deleted: "Pool gelöscht",
+  restore: "Setup wiederhergestellt", autotune_ack: "Auto-Tune: Risikohinweis bestätigt", autotune_start: "Auto-Tune gestartet",
+  autotune_done: "Auto-Tune beendet", autotune_abort: "Auto-Tune abgebrochen", autotune_restore: "Auto-Tune: Originalwerte zurückgeschrieben", autotune_watch: "Auto-Tune Wächter",
+  dual_pool: "Dual-Pool", pool_created: "Pool angelegt", pool_edited: "Pool bearbeitet", pool_deleted: "Pool gelöscht",
 };
 
 /** Kurzbeschreibung eines Protokolleintrags. */

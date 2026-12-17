@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+- **Neu: Auto-Tune** (Tab „Auto-Tune“). Sucht für Bitaxe Gamma, NerdQAxe++ und andere AxeOS-Miner mit einem Klick die beste Einstellung aus Frequenz und Core-Spannung. Ziele: effizient, maximal, ausgewogen oder Watt-Limit. Ablauf: erkennen, sichern, Startpunkt messen, Grobsuche, Feinsuche, Dauertest der drei Besten (30 bis 60 Minuten), Ergebnis übernehmen. Mehrere Miner laufen parallel. Danach zeigt die Oberfläche Heatmap und Effizienzkurve; ein Wächter regelt bei Hitze nach.
+- **Schutz:** harte Grenzen je ASIC, nie darüber (Expertenmodus hebt nur Frequenz- und Spannungs-Obergrenze, nie Temperatur oder Leistung). Schritte höchstens 25 MHz / 25 mV. Abbruch und Rücksetzen bei Chip- oder Regler-Temperatur, Leistung, Fehlerrate, Firmware-Sicherheitsmodus oder fremder Änderung. Nach einem Verbindungsverlust versucht ControlMyMiner 15 Minuten lang, die Originalwerte zurückzuschreiben, auch nach einem Neustart der App. Rettungsanleitung in der Oberfläche.
+- **Haftung:** Vor dem ersten Start steht ein Risikohinweis (DE/EN). Zustimmen geht nur mit Häkchen und Eingabe von „EIGENE GEFAHR“ bzw. „AT MY OWN RISK“; Zeitpunkt und Version werden gespeichert. Der Text steht gleich in README und LICENSE, die deutsche Fassung gilt.
+- Neue Protokoll-Einträge für Auto-Tune. Mehr dazu in `docs/auto-tune.md`.
+
+**Nicht getestet:** nichts davon an echten Geräten. Getestet ist Auto-Tune nur gegen einen Nachbau eines Miners mit erfundener Physik. Die Grenzen je ASIC sind Annahmen. Bei den ersten Läufen daneben bleiben.
+
 ## 0.2.3
 - **Neuer Coin Fractal Bitcoin (FB):** Name „Fractal Bitcoin Solo Pool“, Stratum-Port 9883 und Dashboard 8788 werden automatisch eingetragen, die Auszahladresse lässt sich aus der Pool-App holen. Fractal-Adressen sehen aus wie Bitcoin-Adressen (`1…`, `3…`, `bc1q…`); die Prüfung kann sie nicht von Bitcoin-Adressen unterscheiden.
 

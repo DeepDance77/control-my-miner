@@ -15,10 +15,12 @@ from typing import Any
 from .addresses import COINS, AddressError, check_stratum_user, with_worker
 from .axeos import (POOL_FIELDS, RESTORABLE, AxeOSClient, MinerError, coerce, diff, dual_pool, flat_view, hosts_in, merge,
                     needs_restart, normalize_host, pool_changes, profile_of, restorable, strip_secrets, using_fallback)
+from . import autotune as at
+from . import disclaimer
 from .store import Store
 
 log = logging.getLogger("cmm")
-VERSION = "0.2.3"
+VERSION = "0.3.0"
 
 # Vorschlaege fuer Schutzgrenzen je ASIC-Typ. ANNAHMEN; pro Miner anpassbar. Laeuft der Miner beim Hinzufuegen schon
 # hoeher, gilt sein Wert als Grenze (sonst koennte man die eigene Einstellung nicht mehr anfassen).
@@ -114,9 +116,10 @@ def parse_pool_url(url: str, port: Any) -> tuple[str, int]:
 
 
 class Service:
-    def __init__(self, store: Store, client: AxeOSClient | None = None):
+    def __init__(self, store: Store, client: AxeOSClient | None = None, *, autotune_clock: Any = None, autotune_scale: float = 1.0):
         self.store = store
         self.client = client or AxeOSClient()
+        self.autotune = at.AutoTuner(self, clock=autotune_clock, time_scale=autotune_scale)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._miner_locks: dict[int, threading.Lock] = {}
@@ -130,9 +133,12 @@ class Service:
     def start(self) -> None:
         self._thread = threading.Thread(target=self._loop, name="poller", daemon=True)
         self._thread.start()
+        self.autotune.recover()                 # Laeufe, die beim letzten Beenden noch aktiv waren, zuruecksetzen
+        self.autotune.start_watch_loop()
 
     def stop(self) -> None:
         self._stop.set()
+        self.autotune.shutdown()
 
     def _loop(self) -> None:
         while not self._stop.is_set():
@@ -209,6 +215,10 @@ class Service:
             self.store.log(m, "guard_reset", False, {"reason": bad, "error": str(exc)})
 
     # ------------------------------------------------------------------ Lesen
+    def _idle(self, m: dict) -> None:
+        if self.autotune.is_busy(m["id"]):
+            raise ApiError(409, "autotune_running", "Auto-Tune is running on this miner; cancel it first")
+
     def _require(self, mid: Any) -> dict:
         m = self.store.miner(_int(mid, "id", 1, 2**31))
         if m is None:
@@ -257,7 +267,16 @@ class Service:
             "tuning_active": bool(m.get("tuning_backup")), "tuning_backup": m.get("tuning_backup"),
             "limits": lim, "custom_limits": m.get("limits") or {}, "default_limits": default_limits(info, m.get("baseline")),
             "violations": self.violations(info, lim) if info else [],
+            "autotune": self._autotune_brief(m["id"]),
         }
+
+    def _autotune_brief(self, mid: int) -> dict:
+        d = self.autotune.brief(mid)
+        w = self.store.watch(mid)
+        brief: dict[str, Any] = {"state": d["state"] if d else None, "phase": d["phase"] if d else None, "run_id": d["id"] if d else None,
+                                 "progress": at_progress(d) if d else None}
+        brief["watch"] = {"enabled": bool(w.get("enabled")), "f_set": w.get("f_set"), "alarm": w.get("alarm")} if w else None
+        return brief
 
     def overview(self) -> dict:
         ms = [self.summary(m) for m in self.store.miners()]
@@ -324,6 +343,7 @@ class Service:
 
     def delete_miner(self, mid: Any) -> dict:
         m = self._require(mid)
+        self._idle(m)
         self.store.delete_miner(m["id"])
         self.store.log(m, "removed", True, {"host": m["host"]})
         return {"ok": True}
@@ -335,6 +355,7 @@ class Service:
 
     def restart(self, mid: Any) -> dict:
         m = self._require(mid)
+        self._idle(m)
         try:
             self.client.restart(m["host"])
         except MinerError as exc:
@@ -488,6 +509,9 @@ class Service:
         results = []
         for mid in ids:
             m = self._require(mid)
+            if self.autotune.is_busy(m["id"]):
+                results.append({"miner_id": m["id"], "name": m["name"], "ok": False, "error": "Auto-Tune is running on this miner"})
+                continue
             try:
                 info = self.client.info(m["host"])        # frisch und vollstaendig (gespeicherte Werte sind ohne Geheimnisse)
                 changes: dict = {}
@@ -507,6 +531,7 @@ class Service:
     # ------------------------------------------------------------------ Uebertakten
     def set_tuning(self, mid: Any, body: Any) -> dict:
         m = self._require(mid)
+        self._idle(m)
         b = body if isinstance(body, dict) else {}
         lim = self.limits_of(m)
         freq = _int(b.get("frequency"), "frequency", MIN_FREQUENCY, int(lim["max_frequency"]))
@@ -534,6 +559,7 @@ class Service:
 
     def reset_tuning(self, mid: Any) -> dict:
         m = self._require(mid)
+        self._idle(m)
         backup = m.get("tuning_backup")
         if not backup:
             raise ApiError(409, "no_backup", "there are no saved original values for this miner")
@@ -574,6 +600,7 @@ class Service:
         s = self.snapshot(sid)
         b = body if isinstance(body, dict) else {}
         target = self._require(b.get("miner_id") or s["miner_id"])
+        self._idle(target)
         try:
             info = self.client.info(target["host"])
         except MinerError as exc:
@@ -623,6 +650,7 @@ class Service:
     def set_dual_pool(self, mid: Any, body: Any) -> dict:
         """Failover (0) oder Dual-Pool (1) und Aufteilung in Prozent fuer den Hauptpool."""
         m = self._require(mid)
+        self._idle(m)
         b = body if isinstance(body, dict) else {}
         mode = _int(b.get("mode"), "mode", 0, 1)
         balance = _int(b.get("balance", 50), "balance", 0, 100)
@@ -687,3 +715,166 @@ class Service:
         if "poll_seconds" in b:
             self.store.set_setting("poll_seconds", _int(b["poll_seconds"], "poll_seconds", 5, 300))
         return self.get_settings()
+
+    # ------------------------------------------------------------------ Auto-Tune
+    def autotune_info(self) -> dict:
+        ack = self.store.settings().get("autotune_ack")
+        runs = [self._run_brief(r) for r in self._all_runs()]
+        watch = {w["miner_id"]: {k: w.get(k) for k in ("enabled", "f_set", "f_ceiling", "alarm", "blocked_f", "blocked_until", "events")}
+                 for w in self.store.watches()}
+        return {"text_version": disclaimer.TEXT_VERSION, "accepted": ack if self._ack_valid(ack) else None,
+                "disclaimer": disclaimer.TEXTS, "runs": runs, "watch": watch, "goals": list(at.GOALS), "presets": list(at.PRESETS),
+                "max_parallel": at.MAX_RUNS_PARALLEL}
+
+    @staticmethod
+    def _ack_valid(ack: Any) -> bool:
+        return isinstance(ack, dict) and ack.get("text_version") == disclaimer.TEXT_VERSION
+
+    def _all_runs(self) -> list[dict]:
+        live = {}
+        for m in self.store.miners():
+            d = self.autotune.run_data(m["id"])
+            if d:
+                live[d["id"]] = d
+        rows = self.store.runs(limit=40)
+        return [live.get(r["id"], r) for r in rows]
+
+    @staticmethod
+    def _run_brief(r: dict) -> dict:
+        base = r.get("baseline") or {}
+        return {"id": r["id"], "miner_id": r["miner_id"], "miner_name": r["miner_name"], "state": r["state"], "phase": r.get("phase"),
+                "phase_detail": r.get("phase_detail"), "goal": r.get("goal"), "created_at": r.get("created_at"),
+                "started_at": r.get("started_at"), "finished_at": r.get("finished_at"), "progress": at_progress(r),
+                "winner": r.get("winner"), "result": r.get("result"), "abort": r.get("abort"), "baseline": base or None,
+                "current": r.get("current"), "points": len(r.get("points") or [])}
+
+    def autotune_ack(self, body: Any) -> dict:
+        b = body if isinstance(body, dict) else {}
+        lang = b.get("lang") if b.get("lang") in disclaimer.TEXTS else "de"
+        if not b.get("checkbox"):
+            raise ApiError(400, "invalid", "the confirmation box must be ticked", {"checkbox": "required"})
+        if not disclaimer.phrase_ok(lang, b.get("phrase")):
+            raise ApiError(400, "invalid", f"type {disclaimer.TEXTS[lang]['phrase']} to continue", {"phrase": "mismatch"})
+        now = time.time()
+        ack = {"ts": now, "iso": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(now)), "app_version": VERSION,
+               "text_version": disclaimer.TEXT_VERSION, "lang": lang, "phrase": disclaimer.TEXTS[lang]["phrase"]}
+        self.store.set_setting("autotune_ack", ack)
+        self.store.log(None, "autotune_ack", True, ack)
+        return {"accepted": ack}
+
+    def _require_ack(self) -> dict:
+        ack = self.store.settings().get("autotune_ack")
+        if not self._ack_valid(ack):
+            raise ApiError(403, "ack_required", "confirm the risk notice before using Auto-Tune")
+        return ack
+
+    def _want(self, src: dict) -> dict:
+        return {k: src.get(k) for k in ("f_min", "f_max", "v_min", "v_max") if src.get(k) not in (None, "")}
+
+    def autotune_preview(self, query: dict) -> dict:
+        m = self._require(query.get("miner_id"))
+        expert = str(query.get("expert", "")).lower() in ("1", "true", "yes")
+        try:
+            minutes = int(query.get("endurance_minutes") or 30)
+        except ValueError:
+            minutes = 30
+        return at.preview(m, self.limits_of(m), expert, self._want(query), str(query.get("preset") or "thorough"), minutes)
+
+    def autotune_start(self, body: Any) -> dict:
+        b = body if isinstance(body, dict) else {}
+        ack = self._require_ack()
+        ids = b.get("miner_ids")
+        if not isinstance(ids, list) or not ids:
+            raise ApiError(400, "invalid", "choose at least one miner", {"miner_ids": "required"})
+        lang = b.get("lang") if b.get("lang") in disclaimer.TEXTS else "de"
+        if b.get("expert") and not disclaimer.phrase_ok(lang, b.get("expert_phrase"), expert=True):
+            raise ApiError(400, "invalid", f"type {disclaimer.TEXTS[lang]['expert_phrase']} to unlock expert mode", {"expert_phrase": "mismatch"})
+        try:
+            params = at.validate_params(b)
+        except ValueError as exc:
+            raise ApiError(400, "invalid", str(exc)) from None
+        params["lang"] = lang
+        results = []
+        for raw in ids:
+            m = self._require(raw)
+            lim = self.limits_of(m)
+            pv = at.preview(m, lim, params["expert"], self._want(params), params["preset"], params["endurance_minutes"])
+            if pv["problems"]:
+                results.append({"miner_id": m["id"], "name": m["name"], "ok": False, "problems": pv["problems"]})
+                continue
+            if pv.get("needs_overclock_enable") and not params["enable_overclock"]:
+                results.append({"miner_id": m["id"], "name": m["name"], "ok": False, "problems": ["overclock_disabled"]})
+                continue
+            if params["goal"] == "watt" and params["watt_limit"] > lim["max_power"]:
+                results.append({"miner_id": m["id"], "name": m["name"], "ok": False, "problems": ["watt_limit_above_max_power"]})
+                continue
+            try:
+                run = self.autotune.start(m, dict(params), lim, pv["ranges"], VERSION, ack)
+            except RuntimeError as exc:
+                results.append({"miner_id": m["id"], "name": m["name"], "ok": False, "problems": [str(exc)]})
+                continue
+            results.append({"miner_id": m["id"], "name": m["name"], "ok": True, "run_id": run["id"]})
+        return {"results": results}
+
+    def autotune_run(self, rid: Any) -> dict:
+        r = self._get_run(rid)
+        return {**r, "progress_pct": at_progress(r)}
+
+    def _get_run(self, rid: Any) -> dict:
+        rid = _int(rid, "id", 1, 2**31)
+        r = self.store.get_run(rid)
+        if r is None:
+            raise ApiError(404, "not_found", "run not found")
+        live = self.autotune.run_data(r["miner_id"])
+        return live if live and live["id"] == rid else r
+
+    def autotune_cancel(self, rid: Any) -> dict:
+        r = self._get_run(rid)
+        if not self.autotune.cancel(r["miner_id"]):
+            raise ApiError(409, "not_running", "this run is not active")
+        return {"ok": True}
+
+    def autotune_delete(self, rid: Any) -> dict:
+        r = self._get_run(rid)
+        if r["state"] in at.ACTIVE_STATES:
+            raise ApiError(409, "running", "cancel the run first")
+        self.store.delete_run(r["id"])
+        return {"ok": True}
+
+    def autotune_watch(self, mid: Any, body: Any) -> dict:
+        m = self._require(mid)
+        b = body if isinstance(body, dict) else {}
+        self._require_ack()
+        if b.get("enabled"):
+            self._idle(m)
+            info = m.get("info") or {}
+            f, v = _num(info.get("frequency")), _num(info.get("coreVoltage"))
+            if not f or not v or at.profile_for(info) is None:
+                raise ApiError(409, "unsupported", "this miner cannot be watched (unknown chip or no frequency reported)")
+            self.autotune.watch_enable(m["id"], int(f), int(v))
+            self.store.log(m, "autotune_watch", True, {"event": "enabled", "f": f})
+        else:
+            self.autotune.watch_disable(m["id"])
+            self.store.log(m, "autotune_watch", True, {"event": "disabled", "reason": "by user"})
+        return {"watch": self.store.watch(m["id"])}
+
+
+def at_progress(d: dict | None) -> int | None:
+    """Grober Fortschritt in Prozent aus Phase und Zaehlern."""
+    if not d:
+        return None
+    ph, pr = d.get("phase"), d.get("progress") or {}
+    if d.get("state") in ("done", "done_no_gain"):
+        return 100
+    base = {"queued": 0, "preflight": 2, "baseline": 5}.get(ph)
+    if base is not None:
+        return base
+    if ph == "coarse":
+        return 5 + int(40 * (pr.get("coarse_done", 0) / max(1, pr.get("coarse_total", 1))))
+    if ph == "fine":
+        return 45 + int(25 * (pr.get("fine_done", 0) / max(1, pr.get("fine_total", 1))))
+    if ph == "endurance":
+        return 70 + int(28 * min(1.0, pr.get("endurance_elapsed", 0)))
+    if ph == "apply":
+        return 99
+    return None

@@ -5,6 +5,7 @@ import { OverviewView } from "./views/Overview.tsx";
 import { MinersView } from "./views/Miners.tsx";
 import { PoolsView } from "./views/Pools.tsx";
 import { SetupsView } from "./views/Setups.tsx";
+import { AutoTuneView } from "./views/AutoTune.tsx";
 import { LogView } from "./views/Log.tsx";
 import { SettingsView } from "./views/Settings.tsx";
 import { ProjectView } from "./views/Project.tsx";
@@ -13,7 +14,7 @@ import { getLang, setLang, tr, type Lang } from "./lib/i18n.ts";
 
 const ROUTES = [
   { id: "uebersicht", label: "Übersicht", view: OverviewView }, { id: "miner", label: "Miner", view: MinersView },
-  { id: "pools", label: "Pools", view: PoolsView }, { id: "setups", label: "Setups", view: SetupsView },
+  { id: "pools", label: "Pools", view: PoolsView }, { id: "autotune", label: "Auto-Tune", view: AutoTuneView }, { id: "setups", label: "Setups", view: SetupsView },
   { id: "protokoll", label: "Protokoll", view: LogView }, { id: "einstellungen", label: "Einstellungen", view: SettingsView },
   { id: "projekt", label: "Projekt", view: ProjectView },
 ] as const;

@@ -24,6 +24,11 @@ CREATE TABLE IF NOT EXISTS changes (
   id INTEGER PRIMARY KEY, ts REAL NOT NULL, miner_id INTEGER, miner_name TEXT, action TEXT NOT NULL, ok INTEGER NOT NULL, detail TEXT
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS autotune_runs (
+  id INTEGER PRIMARY KEY, miner_id INTEGER NOT NULL, state TEXT NOT NULL, created_at REAL NOT NULL, data TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS autotune_runs_miner ON autotune_runs(miner_id, id);
+CREATE TABLE IF NOT EXISTS autotune_watch (miner_id INTEGER PRIMARY KEY, data TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS changes_ts ON changes(ts);
 """
 MAX_CHANGES = 5000
@@ -94,6 +99,7 @@ class Store:
 
     def delete_miner(self, mid: int) -> None:
         self.run("DELETE FROM miners WHERE id=?", (mid,))
+        self.run("DELETE FROM autotune_watch WHERE miner_id=?", (mid,))
 
     # ------------------------------------------------------------ Pools
     def pools(self) -> list[dict]:
@@ -146,6 +152,56 @@ class Store:
             r["detail"] = json.loads(r["detail"]) if r["detail"] else {}
             r["ok"] = bool(r["ok"])
         return rows
+
+    # ------------------------------------------------------------ Auto-Tune
+    def save_run(self, run: dict) -> int:
+        blob = json.dumps(run)
+        with self.lock:
+            if not run.get("id"):
+                rid = self.run("INSERT INTO autotune_runs(miner_id,state,created_at,data) VALUES(?,?,?,?)",
+                               (run["miner_id"], run["state"], run.get("created_at") or time.time(), blob))
+                run["id"] = rid
+                self.run("UPDATE autotune_runs SET data=? WHERE id=?", (json.dumps(run), rid))
+                self.run("DELETE FROM autotune_runs WHERE miner_id=? AND id NOT IN "
+                         "(SELECT id FROM autotune_runs WHERE miner_id=? ORDER BY id DESC LIMIT 30)", (run["miner_id"], run["miner_id"]))
+                return rid
+            self.run("UPDATE autotune_runs SET state=?, data=? WHERE id=?", (run["state"], blob, run["id"]))
+            return run["id"]
+
+    def runs(self, miner_id: int | None = None, states: tuple | None = None, limit: int = 30) -> list[dict]:
+        sql, args = "SELECT data FROM autotune_runs", []
+        cond = []
+        if miner_id:
+            cond.append("miner_id=?")
+            args.append(miner_id)
+        if states:
+            cond.append("state IN (%s)" % ",".join("?" * len(states)))
+            args.extend(states)
+        if cond:
+            sql += " WHERE " + " AND ".join(cond)
+        sql += " ORDER BY id DESC LIMIT ?"
+        return [json.loads(r["data"]) for r in self.q(sql, (*args, limit))]
+
+    def get_run(self, rid: int) -> dict | None:
+        row = self.one("SELECT data FROM autotune_runs WHERE id=?", (rid,))
+        return json.loads(row["data"]) if row else None
+
+    def delete_run(self, rid: int) -> None:
+        self.run("DELETE FROM autotune_runs WHERE id=?", (rid,))
+
+    def watch(self, miner_id: int) -> dict | None:
+        row = self.one("SELECT data FROM autotune_watch WHERE miner_id=?", (miner_id,))
+        return json.loads(row["data"]) if row else None
+
+    def watches(self) -> list[dict]:
+        return [{**json.loads(r["data"]), "miner_id": r["miner_id"]} for r in self.q("SELECT miner_id,data FROM autotune_watch")]
+
+    def save_watch(self, miner_id: int, data: dict) -> None:
+        self.run("INSERT INTO autotune_watch(miner_id,data) VALUES(?,?) ON CONFLICT(miner_id) DO UPDATE SET data=excluded.data",
+                 (miner_id, json.dumps(data)))
+
+    def delete_watch(self, miner_id: int) -> None:
+        self.run("DELETE FROM autotune_watch WHERE miner_id=?", (miner_id,))
 
     # ------------------------------------------------------------ Einstellungen
     def settings(self) -> dict:

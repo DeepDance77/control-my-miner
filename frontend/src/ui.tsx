@@ -110,6 +110,8 @@ const ERRORS: Record<string, string> = {
   different_model: "Das Setup stammt von einem Miner mit anderem ASIC.",
   no_backup: "Es gibt keine gespeicherten Originalwerte.",
   unsupported: "Das kann dieser Miner nicht.",
+  ack_required: "Bestätige zuerst den Risikohinweis von Auto-Tune.",
+  autotune_running: "Auf diesem Miner läuft Auto-Tune. Brich es zuerst ab.",
 };
 
 /** Fehlertext fuer Anwender: bekannte Codes deutsch/englisch, sonst die Meldung des Servers. */

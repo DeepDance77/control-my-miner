@@ -59,3 +59,33 @@ The **licensor** is the individual or entity offering these terms, and the **sof
 **Your licenses** are all the licenses granted to you for the software under these terms.
 
 **Use** means anything you do with the software requiring one of your licenses.
+
+---
+
+## Zusatz: Risikohinweis und Haftung für Auto-Tune / Additional notice: risk and liability for Auto-Tune
+
+Dieser Zusatz ändert die oben genannte Lizenz nicht. Er enthält denselben Text wie die App vor dem ersten Start von Auto-Tune. / This notice does not change the license above. It contains the same text the app shows before Auto-Tune is used for the first time.
+
+**⚠ Warnung – Nutzung auf eigene Gefahr**
+
+Auto-Tune verändert Frequenz und Kernspannung deines Miners über die Herstellervorgaben hinaus. Das kann zu Überhitzung, dauerhaften Schäden an Chip, Spannungsregler oder Netzteil, zu Bränden sowie zum Verlust von Garantie und Gewährleistung führen.
+
+Trotz eingebauter Schutzfunktionen kann ein Schaden nicht ausgeschlossen werden. Betreibe den Miner während des Tunings nicht unbeaufsichtigt, nur auf nicht brennbarem Untergrund und mit funktionierendem Rauchmelder im Raum.
+
+Die Software wird unentgeltlich und ohne Gewähr bereitgestellt. Die Haftung des Entwicklers ist ausgeschlossen, soweit gesetzlich zulässig. Ausgenommen sind Vorsatz, grobe Fahrlässigkeit, Schäden an Leben, Körper oder Gesundheit sowie zwingende gesetzliche Haftung.
+
+☐ Ich habe die Risiken verstanden und nutze Auto-Tune ausschließlich auf eigene Gefahr.
+
+Bei Abweichungen zwischen der deutschen und der englischen Fassung ist die deutsche Fassung maßgeblich.
+
+**⚠ Warning – Use at your own risk**
+
+Auto-Tune changes your miner's frequency and core voltage beyond the manufacturer's specifications. This can cause overheating, permanent damage to the chip, voltage regulator or power supply, fire, and loss of warranty.
+
+Despite built-in safety features, damage cannot be ruled out. Do not leave the miner unattended during tuning. Only run it on a non-flammable surface, with a working smoke detector in the room.
+
+This software is provided free of charge and without any warranty. The developer's liability is excluded to the extent permitted by law. This does not apply to intent, gross negligence, injury to life, body or health, or mandatory statutory liability.
+
+☐ I understand the risks and use Auto-Tune solely at my own risk.
+
+In case of discrepancies between the German and English versions, the German version shall prevail.

@@ -45,12 +45,12 @@ nav.tabs a { --t: var(--c1); text-decoration: none; color: #d7dbf5; padding: .38
   border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); transition: background .15s, transform .15s; }
 nav.tabs a:hover { background: rgba(255, 255, 255, .14); }
 nav.tabs a[data-tab="uebersicht"] { --t: var(--c1); } nav.tabs a[data-tab="miner"] { --t: var(--c2); } nav.tabs a[data-tab="pools"] { --t: var(--c3); }
-nav.tabs a[data-tab="setups"] { --t: var(--c4); } nav.tabs a[data-tab="protokoll"] { --t: var(--c5); } nav.tabs a[data-tab="einstellungen"] { --t: var(--c6); }
+nav.tabs a[data-tab="autotune"] { --t: #ef4444; } nav.tabs a[data-tab="setups"] { --t: var(--c4); } nav.tabs a[data-tab="protokoll"] { --t: var(--c5); } nav.tabs a[data-tab="einstellungen"] { --t: var(--c6); }
 nav.tabs a[aria-current="page"] { background: var(--t); border-color: var(--t); color: #fff; box-shadow: 0 2px 10px color-mix(in srgb, var(--t) 55%, transparent); }
 
 main { max-width: 1180px; margin: 0 auto; padding: 1.1rem 1rem 1rem; }
 main[data-page="uebersicht"] { --page: var(--c1); } main[data-page="miner"] { --page: var(--c2); } main[data-page="pools"] { --page: var(--c3); }
-main[data-page="setups"] { --page: var(--c4); } main[data-page="protokoll"] { --page: var(--c5); } main[data-page="einstellungen"] { --page: var(--c6); }
+main[data-page="autotune"] { --page: #ef4444; } main[data-page="setups"] { --page: var(--c4); } main[data-page="protokoll"] { --page: var(--c5); } main[data-page="einstellungen"] { --page: var(--c6); }
 .app-footer { max-width: 1180px; margin: 0 auto; padding: .5rem 1rem 2rem; color: var(--muted); font-size: .8rem; text-align: center; }
 
 .live { font-size: .8rem; color: var(--muted); display: inline-flex; align-items: center; gap: .35rem; }
@@ -158,3 +158,9 @@ td.diff { background: color-mix(in srgb, var(--warn) 14%, transparent); }
 .coin-tag[data-coin="BTC"] { color: #f7931a; } .coin-tag[data-coin="DGB"] { color: #1e7fe0; } .coin-tag[data-coin="BCH"] { color: #0ac18e; }
 .coin-tag[data-coin="BCH2"] { color: #22c55e; } .coin-tag[data-coin="XEC"] { color: #0074c2; } .coin-tag[data-coin="PPC"] { color: #3cb054; }
 @media (max-width: 640px) { .slider-row { grid-template-columns: 1fr 5rem; } .slider-row label { grid-column: 1 / -1; } }
+
+.progress { height: 10px; border-radius: 6px; background: var(--muted-bg); overflow: hidden; margin: .4rem 0; }
+.progress > div { height: 100%; background: var(--page, var(--info)); transition: width .4s; }
+figure.chart { margin: .4rem 0 1rem; } figure.chart svg { width: 100%; max-width: 640px; height: auto; display: block; background: var(--bg); border-radius: 10px; }
+figure.chart figcaption { font-size: .82rem; margin-top: .3rem; }
+.checklist { margin-bottom: .8rem; }
