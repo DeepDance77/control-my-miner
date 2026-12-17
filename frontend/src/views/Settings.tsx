@@ -33,7 +33,7 @@ export function SettingsView(_: { arg: string | null }) {
       </Panel>
       <Panel title={tr("Version")}>
         <p>ControlMyMiner {overview ? `v${overview.version}` : ""}</p>
-        <p className="note">{tr("Getestet gegen einen nachgebauten AxeOS-Miner. An echten Geräten (Bitaxe Gamma, NerdQAxe++) ist diese Version noch nicht geprüft.")}</p>
+        <p className="note">{tr("Getestet gegen einen nachgebauten AxeOS-Miner. Auto-Tune wurde zusätzlich an einem NerdQAxe++ und einem Bitaxe Gamma 601 erprobt; andere Geräte und Firmware-Stände sind nicht geprüft.")}</p>
       </Panel>
     </>
   );

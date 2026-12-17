@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.6
+- Hinweistexte angepasst: Auto-Tune wurde vom Entwickler an einem NerdQAxe++ und einem Bitaxe Gamma 601 erprobt (zufriedenstellend). Nicht geprüft sind andere Modelle, Firmware-Stände und Aufbauten; die Schutzgrenzen bleiben Annahmen. Der Risikohinweis vor dem ersten Start (Text und Version 1) ist unverändert, eine neue Zustimmung ist nicht nötig.
+
 ## 0.3.5
 - Auto-Tune: **Läufe einzeln löschen** direkt in der Lauf-Liste („Löschen“ je Zeile) und „Alle beendeten Läufe löschen“.
 - Auto-Tune: **Weitere Ergebnisse zur Auswahl.** Zusätzlich zum Sieger nach Punkten (wird wie bisher übernommen) zeigt ein beendeter Lauf die beste Hashrate im unteren Leistungsdrittel („wenig Watt“) und im mittleren Drittel („mittlere Wattzahl“). „Übernehmen“ fährt den Miner in kleinen Schritten dorthin, misst kurz nach und stellt sonst die vorherigen Werte wieder her. Punkte ohne Dauertest sind nur kurz gemessen und so gekennzeichnet. Nur gegen den simulierten Miner getestet.

@@ -1,8 +1,8 @@
 """Auto-Tune: sucht fuer AxeOS-Miner (Bitaxe, NerdQAxe) Frequenz und Kernspannung mit dem besten Verhaeltnis aus
 Hashrate und Leistung. Vollautomatisch, mit Schutzgrenzen, Sicherung der Originalwerte und Waechter-Modus.
 
-NICHT AN ECHTEN GERAETEN GETESTET. Getestet nur gegen einen nachgebauten Miner mit ausgedachter Physik
-(tests/simminer.py). Alle Grenzwerte hier sind vorsichtige ANNAHMEN, keine Herstellerangaben; sie stuetzen sich nur auf die
+Getestet gegen einen nachgebauten Miner mit ausgedachter Physik (tests/simminer.py) und erprobt an einem NerdQAxe++ und
+einem Bitaxe Gamma 601; andere Geraete und Firmware-Staende sind nicht geprueft. Alle Grenzwerte hier sind vorsichtige ANNAHMEN, keine Herstellerangaben; sie stuetzen sich nur auf die
 Auswahllisten und Schutzschwellen der Firmware-Quellen (ESP-Miner device_config.h und power_management_task.c, NerdQAxe++
 Firmware). Es wird kein Code aus GPL-Projekten uebernommen (Bitaxe-Hashrate-Benchmark, AxeBench u. a.); das Verfahren ist
 eine eigene Umsetzung der allgemein bekannten Idee (Spannung festhalten, Frequenz stufenweise erhoehen).

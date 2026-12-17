@@ -42,7 +42,7 @@ ControlMyMiner spricht die HTTP-Schnittstelle von AxeOS (ESP-Miner) an. Sie hat 
 
 ## Noch an echten Geräten zu prüfen
 
-Die Lese-Ausgaben beider Geräte liegen in `tests/fixtures/` (ohne WLAN-Name). **Geschrieben wurde noch nichts auf die echten Geräte.** Offen sind:
+Die Lese-Ausgaben beider Geräte liegen in `tests/fixtures/` (ohne WLAN-Name). **Auto-Tune hat auf einem NerdQAxe++ und einem Bitaxe Gamma 601 Frequenz und Spannung geschrieben (vom Entwickler erprobt). Nicht bestätigt ist dagegen alles andere, was ControlMyMiner an den Geräten ändert.** Offen sind:
 
 1. **Gamma:** ob neue Pools nach dem Neustart wirklich aktiv sind, ob Frequenz und Spannung sofort wirken.
 2. **NerdQAxe++:** Dual-Pool-Wechsel und Aufteilung am Gerät.

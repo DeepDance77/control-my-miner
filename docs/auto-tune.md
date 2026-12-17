@@ -2,7 +2,7 @@
 
 Auto-Tune sucht für AxeOS-Miner (Bitaxe Gamma, NerdQAxe++ und kompatible) die beste Kombination aus Frequenz und Core-Spannung. Es nutzt nur die normale AxeOS-Schnittstelle: `GET /api/system/info`, `PATCH /api/system` und bei Bedarf Neustart. Der Code ist eigene Arbeit; bekannte Werkzeuge (Benchmark-Skripte, AxeBench u. a.) dienten höchstens als Anregung, es wurde nichts übernommen.
 
-**Status: nicht an echten Geräten getestet.** Getestet ist der Ablauf nur gegen einen Nachbau eines Miners (`tests/simminer.py`) mit erfundener Physik. Alle Grenzen unten sind Annahmen. Bei den ersten Läufen daneben bleiben, nicht unbeaufsichtigt laufen lassen.
+**Status:** Der Ablauf ist gegen einen Nachbau eines Miners (`tests/simminer.py`) mit erfundener Physik getestet und wurde vom Entwickler an einem NerdQAxe++ und einem Bitaxe Gamma 601 erprobt, mit zufriedenstellendem Ergebnis. Mehr als diese zwei Geräte und einzelne Läufe sind nicht geprüft: andere Modelle, Firmware-Stände, Netzteile, Kühlung und Raumtemperaturen können sich anders verhalten. Alle Grenzen unten bleiben Annahmen. Bei den ersten Läufen daneben bleiben, nicht unbeaufsichtigt laufen lassen.
 
 ## Ablauf
 

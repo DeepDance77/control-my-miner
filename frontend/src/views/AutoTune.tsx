@@ -432,7 +432,7 @@ export function AutoTuneView({ arg }: { arg: string | null }) {
   if (!i.accepted) return <Gate info={i} onDone={() => { info.reload(); void reload(); }} />;
   return (
     <>
-      <Message tone="warn">{tr("Nutzung auf eigene Gefahr. Auto-Tune ist neu und nur gegen nachgebaute Miner getestet, nicht an echten Geräten. Die Schutzgrenzen sind Annahmen.")}{" "}
+      <Message tone="warn">{tr("Nutzung auf eigene Gefahr. Auto-Tune wurde an einem NerdQAxe++ und einem Bitaxe Gamma 601 erprobt, nicht an anderen Modellen, Firmware-Ständen und Aufbauten. Die Schutzgrenzen sind Annahmen und passen nicht zwingend zu deinem Gerät.")}{" "}
         {tr("Zugestimmt am {d} (Version {v}).", { d: dateTime(i.accepted.ts), v: i.accepted.app_version })}</Message>
       {shown.map((id) => <RunDetail key={id} id={id} />)}
       <StartPanel info={i} miners={miners} onStarted={(ids) => { info.reload(); if (ids[0]) window.location.hash = `#/autotune/${ids[0]}`; }} />
