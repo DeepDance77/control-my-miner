@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.1
+- Auto-Tune: Die Felder für Frequenz und Spannung „von … bis“ sind jetzt immer sichtbar (vorher in einem eingeklappten Bereich versteckt).
+
 ## 0.3.0
 - **Neu: Auto-Tune** (Tab „Auto-Tune“). Sucht für Bitaxe Gamma, NerdQAxe++ und andere AxeOS-Miner mit einem Klick die beste Einstellung aus Frequenz und Core-Spannung. Ziele: effizient, maximal, ausgewogen oder Watt-Limit. Ablauf: erkennen, sichern, Startpunkt messen, Grobsuche, Feinsuche, Dauertest der drei Besten (30 bis 60 Minuten), Ergebnis übernehmen. Mehrere Miner laufen parallel. Danach zeigt die Oberfläche Heatmap und Effizienzkurve; ein Wächter regelt bei Hitze nach.
 - **Schutz:** harte Grenzen je ASIC, nie darüber (Expertenmodus hebt nur Frequenz- und Spannungs-Obergrenze, nie Temperatur oder Leistung). Schritte höchstens 25 MHz / 25 mV. Abbruch und Rücksetzen bei Chip- oder Regler-Temperatur, Leistung, Fehlerrate, Firmware-Sicherheitsmodus oder fremder Änderung. Nach einem Verbindungsverlust versucht ControlMyMiner 15 Minuten lang, die Originalwerte zurückzuschreiben, auch nach einem Neustart der App. Rettungsanleitung in der Oberfläche.

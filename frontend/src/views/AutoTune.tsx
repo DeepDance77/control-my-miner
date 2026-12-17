@@ -150,8 +150,9 @@ function StartPanel({ info, miners, onStarted }: { info: TuneInfo; miners: Miner
           <input id="atamb" type="number" value={ambient} onChange={(e) => setAmbient(e.target.value)} />
         </Field>
       </div>
-      <details>
-        <summary>{tr("Bereich eingrenzen (optional)")}</summary>
+      <h3>{tr("Bereich eingrenzen (optional)")}</h3>
+      <p className="muted">{tr("Leer lassen = voller erlaubter Bereich. Wähle zuerst einen Miner, dann siehst du die erlaubten Werte.")}</p>
+      <div>
         <div className="grid2">
           {([["f_min", "Frequenz von (MHz)"], ["f_max", "Frequenz bis (MHz)"], ["v_min", "Spannung von (mV)"], ["v_max", "Spannung bis (mV)"]] as const).map(([k, label]) => (
             <Field key={k} id={`at${k}`} label={tr(label)} help={pv?.ranges ? tr("Erlaubt: {lo} bis {hi}", { lo: String(pv.ranges[k]), hi: String(pv.ranges.hard[k]) }) : undefined}>
@@ -160,7 +161,7 @@ function StartPanel({ info, miners, onStarted }: { info: TuneInfo; miners: Miner
           ))}
         </div>
         <p className="muted">{tr("Auto-Tune geht nie über die harten Grenzen des Chips hinaus, auch wenn du hier mehr einträgst.")}</p>
-      </details>
+      </div>
       <Field id="atwatch" check label={tr("Danach Wächter-Modus einschalten (regelt bei Hitze nach)")}><input id="atwatch" type="checkbox" checked={watch} onChange={(e) => setWatch(e.target.checked)} /></Field>
       {needOc ? <Field id="atoc" check label={tr("Übertakten ist im Miner aus. Auto-Tune darf es einschalten.")}><input id="atoc" type="checkbox" checked={oc} onChange={(e) => setOc(e.target.checked)} /></Field> : null}
       <Field id="atexp" check label={tr("Expertenmodus (Bereiche über den Standard-Grenzen)")}><input id="atexp" type="checkbox" checked={expert} onChange={(e) => setExpert(e.target.checked)} /></Field>

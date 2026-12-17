@@ -435,4 +435,5 @@ export const EN: Record<string, string> = {
   "Auto-Tune": "Auto-Tune",
   "Bestätige zuerst den Risikohinweis von Auto-Tune.": "Confirm the Auto-Tune risk notice first.",
   "Auf diesem Miner läuft Auto-Tune. Brich es zuerst ab.": "Auto-Tune is running on this miner. Cancel it first.",
+  "Leer lassen = voller erlaubter Bereich. Wähle zuerst einen Miner, dann siehst du die erlaubten Werte.": "Leave empty = full allowed range. Select a miner first to see the allowed values.",
 };
