@@ -234,6 +234,7 @@ export const EN: Record<string, string> = {
   "ControlMyMiner speichert keine privaten Schlüssel, nur Pool-Zugangsdaten (meist Adresse und „x“).": "ControlMyMiner stores no private keys, only pool credentials (usually an address and “x”).",
   "Befehle an die Miner schickt der Server, nicht dein Browser.": "Commands to the miners are sent by the server, not by your browser.",
   "Version": "Version",
+  "Das ist die Version, die gerade läuft. Nach einem Update hier prüfen, ob die neue Version wirklich aktiv ist.": "This is the version currently running. After an update, check here that the new version is really active.",
   "Getestet gegen einen nachgebauten AxeOS-Miner. Auto-Tune wurde zusätzlich an einem NerdQAxe++ und einem Bitaxe Gamma 601 erprobt; andere Geräte und Firmware-Stände sind nicht geprüft.": "Tested against a simulated AxeOS miner. Auto-Tune has additionally been tried on one NerdQAxe++ and one Bitaxe Gamma 601; other devices and firmware versions have not been checked.",
   "bitte wählen": "please choose",
   "Miner (jetzt)": "Miners (now)",

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.7
+- Die laufende Version steht jetzt ganz oben in den Einstellungen (vorher ganz unten), damit man nach einem Update sofort sieht, ob die neue Version läuft.
+
 ## 0.3.6
 - Hinweistexte angepasst: Auto-Tune wurde vom Entwickler an einem NerdQAxe++ und einem Bitaxe Gamma 601 erprobt (zufriedenstellend). Nicht geprüft sind andere Modelle, Firmware-Stände und Aufbauten; die Schutzgrenzen bleiben Annahmen. Der Risikohinweis vor dem ersten Start (Text und Version 1) ist unverändert, eine neue Zustimmung ist nicht nötig.
 

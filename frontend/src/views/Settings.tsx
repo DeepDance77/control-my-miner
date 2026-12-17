@@ -15,6 +15,11 @@ export function SettingsView(_: { arg: string | null }) {
   };
   return (
     <>
+      <Panel title={tr("Version")}>
+        <p><strong>ControlMyMiner {overview ? `v${overview.version}` : ""}</strong></p>
+        <p className="note">{tr("Das ist die Version, die gerade läuft. Nach einem Update hier prüfen, ob die neue Version wirklich aktiv ist.")}</p>
+        <p className="note">{tr("Getestet gegen einen nachgebauten AxeOS-Miner. Auto-Tune wurde zusätzlich an einem NerdQAxe++ und einem Bitaxe Gamma 601 erprobt; andere Geräte und Firmware-Stände sind nicht geprüft.")}</p>
+      </Panel>
       <Panel title={tr("Abfrage")}>
         <form onSubmit={(e) => { e.preventDefault(); void save(); }}>
           <Field id="poll" label={tr("Miner abfragen alle … Sekunden")} help={tr("5 bis 300. Die Schutzgrenzen werden bei jeder Abfrage geprüft, deshalb nicht zu groß wählen.")}>
@@ -30,10 +35,6 @@ export function SettingsView(_: { arg: string | null }) {
           <li>{tr("ControlMyMiner speichert keine privaten Schlüssel, nur Pool-Zugangsdaten (meist Adresse und „x“).")}</li>
           <li>{tr("Befehle an die Miner schickt der Server, nicht dein Browser.")}</li>
         </ul>
-      </Panel>
-      <Panel title={tr("Version")}>
-        <p>ControlMyMiner {overview ? `v${overview.version}` : ""}</p>
-        <p className="note">{tr("Getestet gegen einen nachgebauten AxeOS-Miner. Auto-Tune wurde zusätzlich an einem NerdQAxe++ und einem Bitaxe Gamma 601 erprobt; andere Geräte und Firmware-Stände sind nicht geprüft.")}</p>
       </Panel>
     </>
   );

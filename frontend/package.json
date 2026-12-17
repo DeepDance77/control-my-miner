@@ -1,7 +1,7 @@
 {
   "name": "controlmyminer-frontend",
   "private": true,
-  "version": "0.3.6",
+  "version": "0.3.7",
   "type": "module",
   "description": "Dashboard fuer ControlMyMiner (React, TypeScript, esbuild)",
   "scripts": {

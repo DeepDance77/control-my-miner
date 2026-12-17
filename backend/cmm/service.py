@@ -20,7 +20,7 @@ from . import disclaimer
 from .store import Store
 
 log = logging.getLogger("cmm")
-VERSION = "0.3.6"
+VERSION = "0.3.7"
 
 # Vorschlaege fuer Schutzgrenzen je ASIC-Typ. ANNAHMEN; pro Miner anpassbar. Laeuft der Miner beim Hinzufuegen schon
 # hoeher, gilt sein Wert als Grenze (sonst koennte man die eigene Einstellung nicht mehr anfassen).
