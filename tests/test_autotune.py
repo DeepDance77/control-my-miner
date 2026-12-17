@@ -463,6 +463,8 @@ class RunTest(unittest.TestCase):
         pv = e.svc.autotune_preview({"miner_id": mid, "power_max": old + 20})
         self.assertIn("power_needs_expert", pv["problems"])
         res = e.start(power_max=old + 20)
+        # bis zur Werksgrenze (oder einer schon gespeicherten Grenze) ist kein Expertenmodus noetig
+        self.assertNotIn("power_needs_expert", e.svc.autotune_preview({"miner_id": mid, "power_max": old - 5})["problems"])
         self.assertEqual(res["results"][0]["problems"], ["power_needs_expert"])
         self.assertEqual(e.svc.limits_of(e.svc.store.miner(mid))["max_power"], old)           # nichts veraendert
         e.svc.autotune_ack(ACK)

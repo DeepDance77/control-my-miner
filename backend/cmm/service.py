@@ -20,7 +20,7 @@ from . import disclaimer
 from .store import Store
 
 log = logging.getLogger("cmm")
-VERSION = "0.3.2"
+VERSION = "0.3.3"
 
 # Vorschlaege fuer Schutzgrenzen je ASIC-Typ. ANNAHMEN; pro Miner anpassbar. Laeuft der Miner beim Hinzufuegen schon
 # hoeher, gilt sein Wert als Grenze (sonst koennte man die eigene Einstellung nicht mehr anfassen).
@@ -771,6 +771,10 @@ class Service:
     def _want(self, src: dict) -> dict:
         return {k: src.get(k) for k in ("f_min", "f_max", "v_min", "v_max") if src.get(k) not in (None, "")}
 
+    def _power_free(self, m: dict, lim: dict) -> float:
+        """Bis hierher braucht eine Leistungsgrenze keinen Expertenmodus: Werksgrenze der Firmware (z. B. 100 W) oder eine schon gespeicherte eigene Grenze."""
+        return max(default_limits(m.get("info"), m.get("baseline"))["max_power"], lim["max_power"])
+
     def autotune_preview(self, query: dict) -> dict:
         m = self._require(query.get("miner_id"))
         expert = str(query.get("expert", "")).lower() in ("1", "true", "yes")
@@ -782,7 +786,7 @@ class Service:
         pm = _num(query.get("power_max"))
         extra = []
         if pm and pm != lim["max_power"]:
-            if pm > lim["max_power"] and not expert:
+            if pm > self._power_free(m, lim) and not expert:
                 extra.append("power_needs_expert")
             lim = {**lim, "max_power": pm}
         out = at.preview(m, lim, expert, self._want(query), str(query.get("preset") or "thorough"), minutes)
@@ -809,7 +813,7 @@ class Service:
             lim = self.limits_of(m)
             pm = params.get("power_max")
             if pm and pm != lim["max_power"]:
-                if pm > lim["max_power"] and not params["expert"]:
+                if pm > self._power_free(m, lim) and not params["expert"]:
                     results.append({"miner_id": m["id"], "name": m["name"], "ok": False, "problems": ["power_needs_expert"]})
                     continue
                 # wie im Miner-Tab: die Grenze wird als eigene Schutzgrenze dauerhaft gespeichert, damit Schutzwache und Waechter dieselbe Grenze nutzen
