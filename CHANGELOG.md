@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.8
+- **Neuer Coin Cheetahcoin (CHTA):** Name „Cheetahcoin Solo Pool“, Stratum-Port 9884 und Dashboard 8791 werden automatisch eingetragen, die Auszahladresse lässt sich aus der Pool-App holen. Cheetahcoin-Adressen beginnen mit `C` oder `3` (Base58, Versionsbytes 28 und 5, laut Quellcode von Cheetahcoin v2.5.0); Bech32/CashAddr gibt es dort nicht. Die Adress-Prüfung wurde gegen `validateaddress` einer echten Cheetahcoin-Node im Test des Pool-Repos abgeglichen; mit ControlMyMiner selbst wurde sie nicht an einem echten Miner erprobt.
+
 ## 0.3.7
 - Die laufende Version steht jetzt ganz oben in den Einstellungen (vorher ganz unten), damit man nach einem Update sofort sieht, ob die neue Version läuft.
 

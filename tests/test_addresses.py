@@ -41,6 +41,14 @@ class AddressTest(unittest.TestCase):
         self.bad("BCH", xec)
         self.bad("XEC", "bitcoincash:qr8t5jaywy4zqus7kvrvxltxxhxjldg35cdlq47hyh")
 
+    def test_cheetahcoin(self):
+        self.ok("CHTA", h.b58check(0x1C, H20))                                   # C...-Adresse (Version 28)
+        self.ok("CHTA", h.b58check(0x05, H20))                                   # 3...-Adresse (P2SH)
+        self.bad("CHTA", h.b58check(0x00, H20))                                  # Bitcoin-Adresse
+        self.bad("CHTA", h.b58check(0x58, H20))                                  # Testnet (Version 88)
+        self.bad("CHTA", "bc1qa50v6fdy0r9hcenw37nl253w9f3w48xj87u3zw")           # Bech32 gibt es dort nicht
+        self.assertTrue(h.b58check(0x1C, H20).startswith("C"))
+
     def test_bitcoin_silver_and_worker(self):
         from cmm.addresses import with_worker, worker_name
         self.bad("BTCS", "bc1qa50v6fdy0r9hcenw37nl253w9f3w48xj87u3zw")
