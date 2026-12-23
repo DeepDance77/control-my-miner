@@ -83,8 +83,8 @@ class ServiceTest(unittest.TestCase):
         with self.assertRaises(ApiError):                                             # unbekannter Coin: Name und Port bleiben Pflicht
             self.svc.create_pool({"coin": "OTHER", "url": "a", "user": "u"})
         codes = {c["code"]: c for c in self.svc.coins()}
-        self.assertEqual([codes[k]["default_port"] for k in ("PPC", "XEC", "DGB", "BCH", "BCH2", "BTC", "BTCS", "FB", "CHTA")],
-                         [9876, 9877, 9878, 9879, 9880, 9881, 9882, 9883, 9884])
+        self.assertEqual([codes[k]["default_port"] for k in ("PPC", "XEC", "DGB", "BCH", "BCH2", "BTC", "BTCS", "FB", "CHTA", "DEM")],
+                         [9876, 9877, 9878, 9879, 9880, 9881, 9882, 9883, 9884, 9885])
 
     def test_worker_name_from_miner_name(self):
         p = self.svc.create_pool({"coin": "BTC", "url": "192.168.0.161", "user": BTC})   # kein .worker

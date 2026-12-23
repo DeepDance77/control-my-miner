@@ -49,6 +49,15 @@ class AddressTest(unittest.TestCase):
         self.bad("CHTA", "bc1qa50v6fdy0r9hcenw37nl253w9f3w48xj87u3zw")           # Bech32 gibt es dort nicht
         self.assertTrue(h.b58check(0x1C, H20).startswith("C"))
 
+    def test_deutsche_emark(self):
+        self.ok("DEM", h.b58check(0x35, H20))                                    # N...-Adresse (Version 53)
+        self.ok("DEM", h.b58check(0x1E, H20))                                    # D...-Adresse (P2SH, Version 30)
+        self.bad("DEM", h.b58check(0x00, H20))                                   # Bitcoin-Adresse
+        self.bad("DEM", h.b58check(0x05, H20))                                   # Bitcoin-Skript-Adresse
+        self.bad("DEM", h.b58check(0x6F, H20))                                   # Testnet (Version 111)
+        self.bad("DEM", "bc1qa50v6fdy0r9hcenw37nl253w9f3w48xj87u3zw")            # Bech32 gibt es dort nicht
+        self.assertTrue(h.b58check(0x35, H20).startswith("N"))
+
     def test_bitcoin_silver_and_worker(self):
         from cmm.addresses import with_worker, worker_name
         self.bad("BTCS", "bc1qa50v6fdy0r9hcenw37nl253w9f3w48xj87u3zw")

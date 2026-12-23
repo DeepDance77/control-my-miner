@@ -34,6 +34,7 @@ COINS: dict[str, Coin] = {
     "BTC": Coin("BTC", "Bitcoin", frozenset({0x00, 0x05}), hrp="bc", default_port=9881, default_name="Bitcoin Solo Pool", dashboard_port=8785),
     "FB": Coin("FB", "Fractal Bitcoin", frozenset({0x00, 0x05}), hrp="bc", default_port=9883, default_name="Fractal Bitcoin Solo Pool", dashboard_port=8788),
     "CHTA": Coin("CHTA", "Cheetahcoin", frozenset({0x1C, 0x05}), default_port=9884, default_name="Cheetahcoin Solo Pool", dashboard_port=8791),
+    "DEM": Coin("DEM", "Deutsche eMark", frozenset({0x35, 0x1E}), default_port=9885, default_name="Deutsche eMark Solo Pool", dashboard_port=8793),
     "BCH": Coin("BCH", "Bitcoin Cash", frozenset({0x00, 0x05}), cashaddr="bitcoincash", default_port=9879, default_name="Bitcoin Cash Solo Pool", dashboard_port=8783),
     "BCH2": Coin("BCH2", "Bitcoin Cash II", checked=False, default_port=9880, default_name="BCH2 Solo Pool", dashboard_port=8784),
     "BTCS": Coin("BTCS", "Bitcoin Silver", frozenset({0x1A, 0x05}), hrp="bs", default_port=9882, default_name="Bitcoin Silver Solo Pool", dashboard_port=8787),

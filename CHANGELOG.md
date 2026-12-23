@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.9
+- **Neuer Coin Deutsche eMark (DEM):** Name „Deutsche eMark Solo Pool“, Stratum-Port 9885 und Dashboard 8793 werden automatisch eingetragen, die Auszahladresse lässt sich aus der Pool-App holen. eMark-Adressen beginnen mit `N` oder `D` (Base58, Versionsbytes 53 und 30, laut Quellcode von eMark v2.1.1.0); Bech32/CashAddr gibt es dort nicht. Die Adress-Prüfung wurde im CI des Pool-Repos gegen `validateaddress` einer echten eMark-Node abgeglichen; mit ControlMyMiner selbst wurde sie nicht an einem echten Miner erprobt.
+
 ## 0.3.8
 - **Neuer Coin Cheetahcoin (CHTA):** Name „Cheetahcoin Solo Pool“, Stratum-Port 9884 und Dashboard 8791 werden automatisch eingetragen, die Auszahladresse lässt sich aus der Pool-App holen. Cheetahcoin-Adressen beginnen mit `C` oder `3` (Base58, Versionsbytes 28 und 5, laut Quellcode von Cheetahcoin v2.5.0); Bech32/CashAddr gibt es dort nicht. Die Adress-Prüfung wurde gegen `validateaddress` einer echten Cheetahcoin-Node im Test des Pool-Repos abgeglichen; mit ControlMyMiner selbst wurde sie nicht an einem echten Miner erprobt.
 
