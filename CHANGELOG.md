@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.10
+- **Neuer Coin Bitcoin SV (BSV):** Name „Bitcoin SV Solo Pool“, Stratum-Port 9886 und Dashboard 8794 werden automatisch eingetragen, die Auszahladresse lässt sich aus der Pool-App holen. Adressen: nur `1…`/`3…` (Base58). **Bitcoin-SV-Adressen sehen aus wie Bitcoin-Adressen; die Prüfung kann sie nicht unterscheiden.** Per Test geprüft; nicht mit einem echten Bitcoin-SV-Pool.
+
 ## 0.3.9
 - **Neuer Coin Deutsche eMark (DEM):** Name „Deutsche eMark Solo Pool“, Stratum-Port 9885 und Dashboard 8793 werden automatisch eingetragen, die Auszahladresse lässt sich aus der Pool-App holen. eMark-Adressen beginnen mit `N` oder `D` (Base58, Versionsbytes 53 und 30, laut Quellcode von eMark v2.1.1.0); Bech32/CashAddr gibt es dort nicht. Die Adress-Prüfung wurde im CI des Pool-Repos gegen `validateaddress` einer echten eMark-Node abgeglichen; mit ControlMyMiner selbst wurde sie nicht an einem echten Miner erprobt.
 

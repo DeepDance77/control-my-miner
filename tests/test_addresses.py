@@ -58,6 +58,14 @@ class AddressTest(unittest.TestCase):
         self.bad("DEM", "bc1qa50v6fdy0r9hcenw37nl253w9f3w48xj87u3zw")            # Bech32 gibt es dort nicht
         self.assertTrue(h.b58check(0x35, H20).startswith("N"))
 
+    def test_bitcoin_sv(self):
+        self.ok("BSV", h.b58check(0x00, H20))                                    # 1...-Adresse (gleich wie bei Bitcoin)
+        self.ok("BSV", h.b58check(0x05, H20))                                    # 3...-Adresse
+        self.bad("BSV", h.b58check(0x6F, H20))                                   # Testnet (Version 111)
+        self.bad("BSV", h.b58check(0x35, H20))                                   # eMark-Adresse
+        self.bad("BSV", "bc1qa50v6fdy0r9hcenw37nl253w9f3w48xj87u3zw")            # Bech32 gibt es bei Bitcoin SV nicht
+        self.bad("BSV", "bitcoincash:qr8t5jaywy4zqus7kvrvxltxxhxjldg35cdlq47hyh")  # CashAddr gibt es dort nicht
+
     def test_bitcoin_silver_and_worker(self):
         from cmm.addresses import with_worker, worker_name
         self.bad("BTCS", "bc1qa50v6fdy0r9hcenw37nl253w9f3w48xj87u3zw")
